@@ -79,8 +79,8 @@
    "path": "forge/146/ws-rules.js",
    "owner": "146",
    "from": "index.html WS:RULES fence",
-   "bytes": 161680,
-   "sha256": "de748552748e7e74da0317f1451b7f5b8efd2de7b64b9aee08f3ed46f8b6616d"
+   "bytes": 161695,
+   "sha256": "deb91ba65f128a5c5a8017662b1cc9f3e25a92b675ff53960f9d593993e2bb5b"
   },
   {
    "path": "forge/146/ws-rules.css",
