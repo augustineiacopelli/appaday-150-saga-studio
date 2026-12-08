@@ -2508,7 +2508,7 @@
       if (!o) return null;
       return Kit.ai.draftRecords(typeName, {
         count: o.count, prompt: o.prompt, tier: 'sonnet',
-        onAccept: function (rec) { Kit.records.put(rec); Kit.index.invalidate(); if (o.count === 1) { state.view = 'type:' + typeName; state.editing = rec.id; } }
+        onAccept: function (rec) { Kit.records.put(rec); Kit.index.invalidate(); if (o.count === 1) { state.view = 'type:' + typeName; state.editing = rec.id; } repaint(true); }
       });
     }
     // Characters are seeded from the Charter party entries. With no party entries the plain dialog is used.
