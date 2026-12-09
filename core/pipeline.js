@@ -160,10 +160,18 @@
   };
   // The button's handler: marks the stage on screen Final and says what happened.
   P.markCurrentFinal = function () {
-    var id = Studio.stage, res = P.markFinal(id);
-    if (res.ok) Kit.ui.toast(LABEL[id] + ' is marked Final. Hash ' + String(res.hash || '').slice(0, 12) + '.', 'ok', 5000);
-    else Kit.ui.toast(res.reason, 'warn', 8000);
-    return res;
+    var id = Studio.stage, b = bundle(), S = Studio.stages.story && Studio.stages.story.api;
+    function done(res) {
+      if (res.ok) Kit.ui.toast(LABEL[id] + ' is marked Final. Hash ' + String(res.hash || '').slice(0, 12) + '.', 'ok', 5000);
+      else Kit.ui.toast(res.reason, 'warn', 8000);
+      return res;
+    }
+    // Marking the story Final needs its checks worked out on the story as it is. They run first, with a progress bar, because
+    // working them out inside the click would freeze the page with nothing on screen.
+    if (id === 'story' && b && S && S.checks && S.checks.ready && !S.checks.ready(b) && Studio.unresolved && Studio.unresolved.runStoryChecks && P.readiness(id, b) === true && !P.lockReason(id, b)) {
+      return Studio.unresolved.runStoryChecks().then(function () { return done(P.markFinal(id)); });
+    }
+    return done(P.markFinal(id));
   };
 
   // ---------------------------------------------------------------- jumping
