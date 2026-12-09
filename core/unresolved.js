@@ -137,15 +137,31 @@
     if (why) { Kit.ui.toast(P.LABEL[stage] + ' is locked. ' + why, 'warn', 5000); return false; }
     return Studio.show(stage, f.tab || undefined);
   };
+  // Puts a progress bar into the busy card and returns paint(report). Styled inline: the story forge's own CSS is only loaded
+  // once the Story stage has been opened.
+  function busyProgress() {
+    var card = document.querySelector('.busy .busy-card'), msg = card && card.querySelector('.busy-msg');
+    if (!card) return function () {};
+    var wrap = U.el('div', null, '<div role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="height:12px;border-radius:6px;background:rgba(128,128,128,0.3);overflow:hidden;margin:8px 0 4px"><span class="busy-fill" style="display:block;height:100%;width:0;background:currentColor;border-radius:6px;transition:width 0.3s ease"></span></div><div class="busy-sub" style="font-size:0.85rem;overflow-wrap:anywhere"></div>');
+    card.appendChild(wrap);
+    return function (p) {
+      var S = Studio.stages.story.api, t = S.checks.progressText(p);
+      wrap.firstChild.setAttribute('aria-valuenow', String(t.pct));
+      wrap.querySelector('.busy-fill').style.width = t.pct + '%';
+      wrap.querySelector('.busy-sub').textContent = t.pct + ' percent. ' + t.line + ' ' + t.sub + '.';
+      if (msg) msg.textContent = 'Running the story checks...';
+    };
+  }
   X.runStoryChecks = function () {
     Kit.ui.busy.show('Running the story checks...');
-    return new Promise(function (resolve) {
-      setTimeout(function () {
-        try { X.collect(bundle(), { runStory: true }); } catch (e) { Kit.ui.toast('The story checks failed: ' + e.message, 'error', 7000); }
-        Kit.ui.busy.hide();
-        X.paint(); X.paintBadge();
-        resolve(X.summary());
-      }, 20);
+    var S = Studio.stages.story.api, b = bundle(), paint = busyProgress();
+    var work = S && S.checks && typeof S.checks.runAsync === 'function' && S.checks.progressText ? S.checks.runAsync(b, paint) : new Promise(function (r) { setTimeout(r, 20); });
+    return work.then(function () {
+      try { X.collect(bundle(), { runStory: true }); } catch (e) { Kit.ui.toast('The story checks failed: ' + e.message, 'error', 7000); }
+    }, function (e) { Kit.ui.toast('The story checks failed: ' + e.message, 'error', 7000); }).then(function () {
+      Kit.ui.busy.hide();
+      X.paint(); X.paintBadge();
+      return X.summary();
     });
   };
 
