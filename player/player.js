@@ -956,12 +956,12 @@ var SagaPlayer = (function () {
       var ab = cmd.abls.filter(function (x) { return x.id === BT.abl; })[0];
       if (!ab) { BT.level = 'root'; paintBattleMenu(); return; }
       back = function () { BT.level = cmd.abls.length > 1 ? 'abls' : 'root'; BT.abl = null; paintBattleMenu(); };
-      var order = ab.side === 'ally' ? ['party', 'foe'] : ['foe', 'party'];
+      var order = ab.revive ? ['fallen'] : ab.side === 'ally' ? ['party', 'foe'] : ['foe', 'party'];
       if (ab.scope === 'all') {
-        order.forEach(function (side) { if (aw.targets[side].length) grid.appendChild(item(side === 'foe' ? 'All foes' : 'All allies', plural(aw.targets[side].length, 'target'), function () { fire(ab, aw.targets[side][0]); })); });
+        order.forEach(function (side) { if (aw.targets[side] && aw.targets[side].length) grid.appendChild(item(side === 'foe' ? 'All foes' : 'All allies', plural(aw.targets[side].length, 'target'), function () { fire(ab, aw.targets[side][0]); })); });
       } else {
         order.forEach(function (side) {
-          aw.targets[side].forEach(function (uid) {
+          (aw.targets[side] || []).forEach(function (uid) {
             var d = disp[uid] || {}, b = item(d.name || uid, (d.hpTarget != null ? d.hpTarget : '') + (d.maxHp ? ' / ' + d.maxHp : ''), function () { fire(ab, uid); });
             ['focus', 'pointerenter'].forEach(function (n) { b.addEventListener(n, function () { BT.P.setCursor(uid); }); });
             grid.appendChild(b);
