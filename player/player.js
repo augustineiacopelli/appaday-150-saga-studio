@@ -1375,11 +1375,38 @@ var SagaPlayer = (function () {
     UI.scale = w / G.W;
     drawPad();
   }
+  // Menu words are drawn with the game's own pixel font, so the menus match the status panel. The real text stays in the page
+  // (visually hidden) for screen readers and for anything that reads the menu; the canvas is only the picture of it.
+  function pixelText(root) {
+    var font = G.font, walker, nodes = [], n;
+    if (!font || !EU || !EU.text) return;
+    walker = document.createTreeWalker(root, 4, null, false);
+    while ((n = walker.nextNode())) {
+      var par = n.parentNode, t = n.nodeValue;
+      if (!par || !/\S/.test(t) || t.length > 44 || /^(SELECT|OPTION|TEXTAREA|INPUT|SCRIPT|STYLE|CANVAS)$/.test(par.tagName) || par.classList.contains('sg-px-t')) continue;
+      nodes.push(n);
+    }
+    nodes.forEach(function (tn) {
+      var par = tn.parentNode, str = tn.nodeValue.replace(/\s+/g, ' ').replace(/^ | $/g, '');
+      var w = Math.max(1, EU.measure(font, str, 1) + 1), h = font.line + 1;
+      var cv = makeCanvas(w, h), ctx = cv.getContext('2d');
+      if (!ctx) return;
+      var color = 'inherit';
+      try { color = getComputedStyle(par).color || '#e8e8f0'; } catch (e) { color = '#e8e8f0'; }
+      EU.text(ctx, font, str, 0, 0, { color: color, shadow: '#000000', scale: 1 });
+      cv.className = 'sg-px'; cv.setAttribute('aria-hidden', 'true');
+      cv.style.width = 'calc(' + w + ' * var(--u) * ' + G.u + ')'; cv.style.height = 'calc(' + h + ' * var(--u) * ' + G.u + ')';
+      var hid = document.createElement('span'); hid.className = 'sg-px-t'; hid.textContent = tn.nodeValue;
+      par.replaceChild(hid, tn);
+      par.insertBefore(cv, hid);
+    });
+  }
   function openOverlay(node, o) {
     closeOverlay();
     o = o || {};
     UI.overlay = { node: node, kind: o.kind || 'menu', back: o.back || null, keepText: !!o.keepText, extra: null };
     UI.layer.appendChild(node);
+    if (!o.keepText) pixelText(node);
     UI.root.classList.toggle('has-overlay', UI.overlay.kind !== 'battle');
     var all = focusables(), f = all.filter(function (x) { return !x.classList.contains('sg-back'); })[0] || all[0];
     if (f) { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } }

@@ -241,3 +241,7 @@ body {
 .sg.has-pad .sg-keys { display: none; }
 .sg-keys kbd { display: inline-block; min-width: 1.6em; padding: 0 4px; border: 1px solid #3a3a52; border-radius: 3px; color: #b7b6cc; font: inherit; }
 .sg-keys a { color: #8f8ea8; display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; vertical-align: middle; }
+
+/* Pixel-font menu words: the canvas is the picture, the hidden span keeps the real text. */
+.sg-px { image-rendering: pixelated; image-rendering: crisp-edges; display: inline-block; vertical-align: middle; flex: none; }
+.sg-px-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

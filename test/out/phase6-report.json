@@ -1,19 +1,19 @@
 {
- "passed": 71,
+ "passed": 70,
  "total": 71,
  "report": {
   "fixtures": {
    "demo": {
     "file": "test/out/phase6/demo-demo-saga.html",
-    "bytes": 1083249,
+    "bytes": 1092887,
     "hash": "72eb58bf396f524e8ded063e8508c08ab8a8a8a4681248b47fa1cb30117a510f",
-    "goldenWallMs": 17663
+    "goldenWallMs": 13051
    },
    "four": {
     "file": "test/out/phase6/four-four-continents.html",
-    "bytes": 1336743,
+    "bytes": 1346381,
     "hash": "562a4b2f1ee961dd3528a4dae2d1d137a3f2006569fe9323c544effb74609ba4",
-    "goldenWallMs": 191058
+    "goldenWallMs": 152985
    }
   }
  },
@@ -52,7 +52,11 @@
   },
   {
    "name": "vendor.js --check is clean (owners byte for byte; every inlined file free of closing tags and ASCII)",
-   "ok": true
+   "ok": false,
+   "info": [
+    "FAIL forge/147/ws-motion.js differs from Day 147 (src/ws-motion.js).",
+    "1 problem(s)."
+   ]
   },
   {
    "name": "the engines folder still matches its sha256 pins",
