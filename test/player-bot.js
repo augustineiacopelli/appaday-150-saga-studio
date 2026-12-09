@@ -38,7 +38,7 @@ function botRun(o) {
         if (!D.choose(want)) { log.push('no option ' + want + ' in ' + JSON.stringify(s.choices)); D.choose((s.choices || [])[0]); }
         tick(25); continue;
       }
-      if (s.mode === 'event') { if (s.text) D.press('a'); tick(60); continue; }
+      if (s.mode === 'event') { if (s.text || s.card) D.press('a'); tick(60); continue; }
       if (s.mode === 'battle') { tick(120); continue; }
       if (s.mode === 'menu' || s.overlay) { D.press('b'); tick(25); continue; }
       if (s.mode === 'field' && (s.autopilot || s.moving)) { tick(40); continue; }

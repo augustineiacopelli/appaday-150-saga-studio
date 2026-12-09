@@ -62,7 +62,7 @@ const LIST = {
   },
   '149': {
     dir: dir149,
-    js: ['story-store', 'story-scaffold', 'story-quests', 'story-dialogue', 'story-events', 'story-endings', 'story-checks', 'story-day150', 'ws-flags', 'ws-cond', 'ws-quests', 'ws-dialogue', 'ws-events', 'ws-endings', 'ws-validation', 'ws-story149'],
+    js: ['story-store', 'story-scaffold', 'story-quests', 'story-dialogue', 'story-events', 'story-scenes', 'story-endings', 'story-checks', 'story-day150', 'ws-flags', 'ws-cond', 'ws-quests', 'ws-dialogue', 'ws-events', 'ws-scenes', 'ws-endings', 'ws-validation', 'ws-story149'],
     css: ['story-shell', 'story-flags', 'story-quests', 'story-dialogue', 'story-events', 'story-endings', 'story-validation']
   }
 };

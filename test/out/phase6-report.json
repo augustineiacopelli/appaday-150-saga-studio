@@ -5,15 +5,15 @@
   "fixtures": {
    "demo": {
     "file": "test/out/phase6/demo-demo-saga.html",
-    "bytes": 1092887,
-    "hash": "72eb58bf396f524e8ded063e8508c08ab8a8a8a4681248b47fa1cb30117a510f",
-    "goldenWallMs": 13051
+    "bytes": 1105638,
+    "hash": "f1e81b3857307457a45e0445f4a396727b905ff3a94466b11faa57cccf0f2e68",
+    "goldenWallMs": 12010
    },
    "four": {
     "file": "test/out/phase6/four-four-continents.html",
-    "bytes": 1346381,
-    "hash": "562a4b2f1ee961dd3528a4dae2d1d137a3f2006569fe9323c544effb74609ba4",
-    "goldenWallMs": 152985
+    "bytes": 1367827,
+    "hash": "3757b3c386c8cd57f18b2c8a11f213091fc02eed44680c0281db724785b9d895",
+    "goldenWallMs": 136655
    }
   }
  },

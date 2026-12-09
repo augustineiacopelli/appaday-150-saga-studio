@@ -118,7 +118,7 @@ const strip = (m) => { const c = JSON.parse(J(m)); delete c.exportedAt; return c
     const D = win.SagaPlayer.debug;
     D.pause(true); D.newGame();
     let s = D.state();
-    for (let i = 0; i < 400; i++) { s = D.tick(100, 25); if (s.mode === 'event') { if (s.text) D.press('a'); continue; } break; }
+    for (let i = 0; i < 400; i++) { s = D.tick(100, 25); if (s.mode === 'event') { if (s.text || s.card) D.press('a'); continue; } break; }
     check('folder: a new game lands on the contract\'s opening state', s.mode === 'field' && s.hash === FMAN.day150.opening.hash, { got: s.hash, want: FMAN.day150.opening.hash });
     // the first chapter of the golden path: every step up to the second chapterStart
     const steps = FMAN.day150.golden.steps, cut = steps.findIndex((x, i) => i > 0 && x.by === 'chapterStart');

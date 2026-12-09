@@ -1,6 +1,6 @@
 {
   "forge": 149,
-  "bundleHash": "562a4b2f1ee961dd3528a4dae2d1d137a3f2006569fe9323c544effb74609ba4",
+  "bundleHash": "3757b3c386c8cd57f18b2c8a11f213091fc02eed44680c0281db724785b9d895",
   "storyVersion": "1.0.0",
   "generator": {
     "name": "appaday-149-story",
@@ -135,6 +135,26 @@
     "evt_evt_prize_chp_the_lowlands_auem_bp9a",
     "evt_evt_prize_chp_the_marches_m4r2_l1s8",
     "evt_evt_prize_chp_the_sunken_coast_s2c9_y6gr",
+    "evt_evt_scene_boss_chp_the_far_shore_izf4_8gr3",
+    "evt_evt_scene_boss_chp_the_frost_reach_f7k1_q7pk",
+    "evt_evt_scene_boss_chp_the_last_light_l9t3_nyv1",
+    "evt_evt_scene_boss_chp_the_lowlands_auem_x3vr",
+    "evt_evt_scene_boss_chp_the_marches_m4r2_6iml",
+    "evt_evt_scene_boss_chp_the_sunken_coast_s2c9_uq1i",
+    "evt_evt_scene_chapter_chp_the_far_shore_izf4_5s5m",
+    "evt_evt_scene_chapter_chp_the_frost_reach_f7_q4ax",
+    "evt_evt_scene_chapter_chp_the_last_light_l9t_ifa9",
+    "evt_evt_scene_chapter_chp_the_lowlands_auem_ccwq",
+    "evt_evt_scene_chapter_chp_the_marches_m4r2_0esf",
+    "evt_evt_scene_chapter_chp_the_sunken_coast_s_lxvv",
+    "evt_evt_scene_ending_end_end_1_delivered_vlh_aokn",
+    "evt_evt_scene_opening_lqzr",
+    "evt_evt_scene_victory_chp_the_far_shore_izf4_oegd",
+    "evt_evt_scene_victory_chp_the_frost_reach_f7_vmp0",
+    "evt_evt_scene_victory_chp_the_last_light_l9t_go3u",
+    "evt_evt_scene_victory_chp_the_lowlands_auem_5s9n",
+    "evt_evt_scene_victory_chp_the_marches_m4r2_g0of",
+    "evt_evt_scene_victory_chp_the_sunken_coast_s_wvf3",
     "evt_evt_talk_npc_npc_twn_chp_the_far_shore_i_dhh2",
     "evt_evt_talk_npc_npc_twn_chp_the_frost_reach_ctw2",
     "evt_evt_talk_npc_npc_twn_chp_the_last_light_t0j9",
@@ -203,7 +223,7 @@
     "flg_": 38,
     "qst_": 8,
     "dlg_": 50,
-    "evt_": 30,
+    "evt_": 50,
     "end_": 1
   },
   "validation": {
@@ -223,7 +243,7 @@
     "warnings": 22,
     "worldHash": "8e483ed8b4e80c10",
     "worldStamp": "8e483ed8b4e80c10",
-    "storyDigest": "bbd04474:1",
+    "storyDigest": "02bc60cb:1",
     "cards": [
       {
         "key": "references",
@@ -297,7 +317,7 @@
       "ending": "end_end_1_delivered_vlh4"
     },
     "softlocks": 0,
-    "digest": "bbd04474:1"
+    "digest": "02bc60cb:1"
   },
   "day150": {
     "contract": 1,
@@ -345,8 +365,8 @@
         "global": "ENGINE_STORY",
         "owner": 149,
         "version": "1.0.0",
-        "bytes": 143472,
-        "sha256": "752780347ba7abdd9aedfaa5b13e7df2877cb0c304aac6ae98da5af299f482f9"
+        "bytes": 145705,
+        "sha256": "0428b9144ee4b81d2c5bbc18ac110170247552b178486a88627a2908099f674e"
       }
     ],
     "loadOrder": [
@@ -700,7 +720,10 @@
         "takeItem",
         "text",
         "vehicle",
-        "wait"
+        "wait",
+        "card",
+        "flash",
+        "shake"
       ],
       "host": [
         "end",
@@ -962,7 +985,7 @@
     "shell": {
       "provides": [
         "input: offer the moves ENGINE_STORY.host.moves(game, state) returns for the map the player stands on, and play the one chosen with ENGINE_STORY.host.play",
-        "render: draw each effect the effect hook receives (text, choice, fade, face, moveActor, changeMap, vehicle, wait) with ENGINE_RENDER on a canvas the shell owns",
+        "render: draw each effect the effect hook receives (text, choice, card, flash, shake, fade, face, moveActor, changeMap, vehicle, wait) with ENGINE_RENDER on a canvas the shell owns",
         "audio: play music (a role key or a mus_) and sfx effects with ENGINE_AUDIO, starting audio only after a user gesture",
         "battle: answer each battle question by running ENGINE_BATTLE on its trp with a party built from state.party, and report the outcome through OUTCOMES",
         "saves: keep ENGINE_STORY.save.toSave(state, game.idx) in storage the shell owns (slot count and keys are the shell's), and restore with ENGINE_STORY.save.fromSave"
@@ -1016,7 +1039,7 @@
       "file": "engine-story.js",
       "version": "1.0.0",
       "owner": 149,
-      "sha256": "752780347ba7abdd9aedfaa5b13e7df2877cb0c304aac6ae98da5af299f482f9"
+      "sha256": "0428b9144ee4b81d2c5bbc18ac110170247552b178486a88627a2908099f674e"
     }
   ],
   "loadOrder": [

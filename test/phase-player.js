@@ -72,7 +72,7 @@ async function opened(file, storage) {
   return G;
 }
 // Plays out the opening (and any text) until the field is quiet, on the paused clock.
-function settle(win) { const D = win.SagaPlayer.debug; D.pause(true); for (let i = 0; i < 400; i++) { const s = D.tick(100, 25); if (s.mode === 'event') { if (s.text) D.press('a'); continue; } return s; } return D.state(); }
+function settle(win) { const D = win.SagaPlayer.debug; D.pause(true); for (let i = 0; i < 400; i++) { const s = D.tick(100, 25); if (s.mode === 'event') { if (s.text || s.card) D.press('a'); continue; } return s; } return D.state(); }
 function choicesOf(steps) { const c = []; steps.forEach((s) => (s.choices || []).forEach((x) => c.push(x))); return c; }
 function storageOf(win) { const o = {}; for (let i = 0; i < win.localStorage.length; i++) { const k = win.localStorage.key(i); o[k] = win.localStorage.getItem(k); } return o; }
 

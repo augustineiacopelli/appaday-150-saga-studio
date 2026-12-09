@@ -41,7 +41,7 @@ async function open(br, url, o) {
   return { ctx, page, errors };
 }
 async function settleText(page) {
-  return page.evaluate(() => { const D = SagaPlayer.debug; D.pause(true); for (let i = 0; i < 200; i++) { const s = D.tick(100, 25); if (s.mode === 'event') { if (s.text) D.press('a'); continue; } return s; } return D.state(); });
+  return page.evaluate(() => { const D = SagaPlayer.debug; D.pause(true); for (let i = 0; i < 200; i++) { const s = D.tick(100, 25); if (s.mode === 'event') { if (s.text || s.card) D.press('a'); continue; } return s; } return D.state(); });
 }
 
 (async () => {

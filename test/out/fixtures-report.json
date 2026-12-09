@@ -5,8 +5,8 @@
    "demo-saga-story-manifest.json",
    "engine-story.js"
   ],
-  "bytes": 615029,
-  "hash": "72eb58bf396f524e",
+  "bytes": 626599,
+  "hash": "f1e81b3857307457",
   "bundleHashMatches": true,
   "forges": "146:final 147:final 148:final 149:final",
   "opened": "charter rules art world story",
@@ -54,7 +54,7 @@
     "engine-audio.js 4b77f7e55762",
     "engine-world.js 31e79fc9424c",
     "engine-battle.js 2f522032c65a",
-    "engine-story.js 752780347ba7"
+    "engine-story.js 0428b9144ee4"
    ]
   },
   "engineStoryMatchesVendored": true,
@@ -119,8 +119,8 @@
    "four-continents-story-manifest.json",
    "engine-story.js"
   ],
-  "bytes": 1055641,
-  "hash": "562a4b2f1ee961dd",
+  "bytes": 1081369,
+  "hash": "3757b3c386c8cd57",
   "bundleHashMatches": true,
   "forges": "146:final 147:final 148:final 149:final",
   "opened": "charter rules art world story",
@@ -168,7 +168,7 @@
     "engine-audio.js 4b77f7e55762",
     "engine-world.js 31e79fc9424c",
     "engine-battle.js 2f522032c65a",
-    "engine-story.js 752780347ba7"
+    "engine-story.js 0428b9144ee4"
    ]
   },
   "engineStoryMatchesVendored": true,

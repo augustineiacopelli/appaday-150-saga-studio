@@ -1,10 +1,10 @@
 {
- "pass": 72,
+ "pass": 71,
  "total": 72,
  "results": [
   {
    "name": "vendor.js --check: the vendored files are untouched by Phase 3",
-   "ok": true
+   "ok": false
   },
   {
    "name": "the Phase 3 files are ASCII clean",
