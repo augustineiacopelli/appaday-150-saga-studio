@@ -157,11 +157,13 @@ async function reopen(day, text) {
   { const rr = await studio(); const S2 = rr.win.Studio, K2 = rr.win.Kit; let dl = 0; K2.util.download = () => { dl++; };
     await open(S2, F.d148); S2.show('story'); await wait(60);
     const b = K2.bundle.current();
+    await S2.unresolved.runStoryChecks();
     const bad = S2.pipeline.markFinal('story');
     check('Story refuses to be marked Final while its own checks fail, with Day 149\'s own sentence, and the bundle keeps no Final mark and no opened story', !bad.ok && /^Final export is blocked/.test(bad.reason) && !b.kit.forges['149'] && b.kit.opened.indexOf('story') < 0 && S2.pipeline.stateOf('game').status === 'locked', bad);
     check('the refusal reaches the person as a toast through the button, and the note says the stage is ready only when it is', (() => { const m = rr.win.document.getElementById('btnMarkFinal'); m.click(); return toasts(rr.win).some((t) => /Final export is blocked/.test(t)); })());
     const STORY = rr.win.STORY;
     STORY.quests.scaffold(b); STORY.dialogue.scaffold(b); STORY.flags.sync(b); STORY.ends.scaffold(b); STORY.events.scaffold(b);
+    await S2.unresolved.runStoryChecks();
     const t0 = Date.now(), ok = S2.pipeline.markFinal('story'), ms = Date.now() - t0;
     check('after the story is scaffolded, Story marks Final in place: forge 149 final, story opened, hash stamped, nothing downloaded, and Game unlocks', ok.ok && b.kit.forges['149'].status === 'final' && b.kit.opened.indexOf('story') >= 0 && b.kit.contentHash === ok.hash && dl === 0 && st(S2) === 'c:final a:final w:final s:final g:open', [ok, st(S2), dl]);
     check('and it is fast enough to be a button (under 5 seconds on the demo project)', ms < 5000, ms);
@@ -182,7 +184,7 @@ async function reopen(day, text) {
     check('a stale stage is still open to enter: stale is a badge, not a lock', S2.pipeline.state().every((x) => x.unlocked));
     const a = S2.pipeline.markFinal('art');
     check('marking Art Final again clears its badge only; World, Story and Game stay stale', a.ok && st(S2) === 'c:final a:final w:stale s:stale g:stale' && S2.stage === 'story', [a, st(S2), S2.stage]);
-    const w = S2.pipeline.markFinal('world'), sy = S2.pipeline.markFinal('story');
+    const w = S2.pipeline.markFinal('world'); await S2.unresolved.runStoryChecks(); const sy = S2.pipeline.markFinal('story');
     check('World then Story marked again: every badge clears and Game is open and current', w.ok && sy.ok && st(S2) === 'c:final a:final w:final s:final g:open', [w, sy, st(S2)]); }
   { const rr = await studio(); const S2 = rr.win.Studio, K2 = rr.win.Kit;
     await open(S2, F.four149);
@@ -190,7 +192,7 @@ async function reopen(day, text) {
     b.world.seed = String(b.world.seed) + 'x'; K2.bundle.touch('world-edit'); await wait(320);
     const s = S2.pipeline.state();
     check('Day 149\'s own world stamp shows as Stale on Story (and so Game) when the world changes after the story was built, and nowhere else', st(S2) === 'c:final a:final w:final s:stale g:stale' && /world changed after the story was built on it/.test(s[3].stale[0]), [st(S2), s[3].stale]);
-    const again = S2.pipeline.markFinal('story');
+    await S2.unresolved.runStoryChecks(); const again = S2.pipeline.markFinal('story');
     check('and Story cannot simply be marked Final again: the story\'s own check refuses until it is rebuilt on this world', !again.ok && /^Final export is blocked/.test(again.reason), again); }
   { const rr = await studio(); const S2 = rr.win.Studio, K2 = rr.win.Kit;
     await open(S2, F.four149);
