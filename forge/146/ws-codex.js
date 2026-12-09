@@ -211,7 +211,8 @@
       fd('chapter', 'Chapter', 'ref', { refPrefix: 'chp_' }),
       fd('flags', 'Flags', 'object', { of: [
         fd('noEscape', 'No escape', 'bool'),
-        fd('preemptiveChance', 'Preemptive chance', 'num', { min: 0, max: 1 })
+        fd('preemptiveChance', 'Preemptive chance', 'num', { min: 0, max: 1 }),
+        fd('fleeChance', 'Flee chance', 'num', { min: 0, max: 1, help: 'Chance that Flee works, from 0 to 1. Leave empty to use party speed against enemy speed. Ignored when No escape is on.' })
       ] })
     ] });
 

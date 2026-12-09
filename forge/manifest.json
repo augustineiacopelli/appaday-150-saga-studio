@@ -23,7 +23,7 @@
    "file": "engines/engine-battle.js",
    "global": "ENGINE_BATTLE",
    "owner": "146",
-   "sha256": "2f522032c65afb8b9497a4d79b388766a42e0691fd612a2e3ce835caf46b67fa"
+   "sha256": "ac1ead6e17bc02db07b121a46595384800fbff6a375e6abe620d7f722911fa9f"
   },
   {
    "file": "engines/engine-story.js",
@@ -51,8 +51,8 @@
    "path": "forge/146/ws-charter.js",
    "owner": "146",
    "from": "index.html WS:CHARTER fence",
-   "bytes": 64851,
-   "sha256": "54bfc48ec51ca4e1a96c84cc84a5de6312fa03aba273cb67a5d148fb43ebb8ba"
+   "bytes": 65268,
+   "sha256": "b534569b94ce757ea07d55170719a0b8e66e8b4e03fe28508f0892bd8ec4c09d"
   },
   {
    "path": "forge/146/ws-charter.css",
@@ -65,8 +65,8 @@
    "path": "forge/146/ws-codex.js",
    "owner": "146",
    "from": "index.html WS:CODEX fence",
-   "bytes": 62123,
-   "sha256": "b770e7969abbb10e4422b90659604d98e418eb048e95021471dfea5ee23607bb"
+   "bytes": 62319,
+   "sha256": "140ee3d71b339a38180a813cdd13315e5d5ec4dd8f040f4be56175eb2961322b"
   },
   {
    "path": "forge/146/ws-codex.css",
@@ -653,8 +653,8 @@
    "path": "engines/engine-battle.js",
    "owner": "149",
    "from": "repository root engine-battle.js",
-   "bytes": 64358,
-   "sha256": "2f522032c65afb8b9497a4d79b388766a42e0691fd612a2e3ce835caf46b67fa"
+   "bytes": 68245,
+   "sha256": "ac1ead6e17bc02db07b121a46595384800fbff6a375e6abe620d7f722911fa9f"
   },
   {
    "path": "engines/engine-story.js",
@@ -674,15 +674,15 @@
    "path": "core/engine-text.js",
    "owner": "derived",
    "from": "the five engine files as strings, plus the ENGINE:BATTLE fence text Kit.engine.source() returns",
-   "bytes": 732037,
-   "sha256": "2de76bc4ea80be8ed19c8fd6a27d504f8b9e7dbc77d234aaa6a4b78c54344811"
+   "bytes": 739911,
+   "sha256": "b60b047330061dae7674d9bc85326aa51da94fe0e347c19eace0f633e1fa9b66"
   },
   {
    "path": "core/player-text.js",
    "owner": "derived",
    "from": "player/player.js and player/player.css as strings with their sha256, for Build game",
-   "bytes": 140534,
-   "sha256": "96233d32aedda2af1a3b5e488d1e6bf120dd00d0517ec25f83328eb3a5cd9fd6"
+   "bytes": 151999,
+   "sha256": "2d76aac2e8788fdc7d1d8929d8e6279b6fe996f0bc7b433ca6f02a38d39550b9"
   }
  ]
 }

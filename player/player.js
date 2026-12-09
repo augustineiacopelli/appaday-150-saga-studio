@@ -201,7 +201,7 @@ var SagaPlayer = (function () {
   var P = { st: null, shell: null, mode: 'boot', walker: null, actors: {}, faults: [], played: [] };
   function freshShell() {
     var s = WD.owRec && Array.isArray(WD.owRec.start) ? WD.owRec.start : [0, 0];
-    return { map: WD.owRec ? WD.owRec.id : null, x: s[0], y: s[1], dir: 'down', opened: {}, keys: {}, purse: { gil: 0, loot: {} }, gear: {}, steps: 0, playMs: 0, safe: 6 };
+    return { map: WD.owRec ? WD.owRec.id : null, x: s[0], y: s[1], dir: 'down', opened: {}, keys: {}, purse: { gil: 0, loot: {} }, gear: {}, vitals: {}, steps: 0, playMs: 0, safe: 6 };
   }
 
   // ---------------------------------------------------------------- the walker (Day 147 WS:PLAYTEST createWalker)
@@ -316,6 +316,7 @@ var SagaPlayer = (function () {
   function arrived(w) {
     syncShell();
     P.shell.steps++;
+    walkHeal();
     if (P.shell.safe > 0) P.shell.safe--;
     var m = curMap();
     if (w.steps % 2 === 0) sfx('sfx', 'step');
@@ -662,7 +663,68 @@ var SagaPlayer = (function () {
   }
   // The party ENGINE_BATTLE fights with: buildParty for the chapter, then the person's own edits where they are still
   // valid (gear within the chapter's tier and the character's weapon class, materia the party owns, each stone once).
+  // Charter battle options: recovery is battle (full refill after each battle, the default), items (only magic and items heal)
+  // or walk (slow recovery on foot as well).
+  function recoveryMode() { var b = ((G.b.charter.ruleset || {}).battle) || {}; return b.recovery === 'items' || b.recovery === 'walk' ? b.recovery : 'battle'; }
+  function walkSteps() { var b = ((G.b.charter.ruleset || {}).battle) || {}; return Math.max(1, Math.floor(num(b.walkSteps, 10))); }
   function partyMembers() {
+    var ms = partyBase();
+    if (recoveryMode() !== 'battle' && isObj(P.shell.vitals)) ms.forEach(function (m) { var v = P.shell.vitals[m.chr]; if (isObj(v)) { m.hp = num(v.hp, 1); m.mp = num(v.mp, 0); } });
+    return ms;
+  }
+  // The pack: what the story handed over plus what battles dropped. Only consumables with an effect matter to a battle.
+  function packCounts() {
+    var out = {};
+    keys(P.st.items || {}).forEach(function (id) { var q = num(P.st.items[id], 0); if (q > 0) out[id] = (out[id] || 0) + q; });
+    keys(P.shell.purse.loot || {}).forEach(function (id) { var q = num(P.shell.purse.loot[id], 0); if (q > 0) out[id] = (out[id] || 0) + q; });
+    return out;
+  }
+  function packTake(id, n) {
+    var l = P.shell.purse.loot, take = Math.min(n, num(l[id], 0));
+    if (take > 0) { l[id] -= take; if (l[id] <= 0) delete l[id]; n -= take; }
+    if (n > 0 && P.st.items && num(P.st.items[id], 0) > 0) P.st.items[id] = Math.max(0, num(P.st.items[id], 0) - n);
+  }
+  function battleKit() {
+    var inv = {}, pk = packCounts();
+    keys(pk).forEach(function (id) { var r = rulesRec(id); if (r && r.kind === 'consumable' && r.effect) inv[id] = pk[id]; });
+    return inv;
+  }
+  function takeVitals(res) {
+    if (!res) return;
+    if (recoveryMode() === 'battle') { P.shell.vitals = {}; return; }
+    (res.partyEnd || []).forEach(function (u) { P.shell.vitals[u.chr] = { hp: Math.max(1, u.hp), mp: u.mp, mh: u.maxHp, mm: u.maxMp }; });
+    P.statusMemo = null;
+  }
+  function spendPack(res, before) {
+    if (!res || !isObj(res.inventory)) return;
+    keys(before).forEach(function (id) { var used = before[id] - num(res.inventory[id], 0); if (used > 0) packTake(id, used); });
+  }
+  function rollDrops(trp) {
+    var t = rulesRec(trp), got = [], n = P.battles || 0;
+    (t && t.members || []).forEach(function (m, mi) {
+      var e = rulesRec(m.enm);
+      (e && e.drops || []).forEach(function (d, di) {
+        if (!d || !/^itm_/.test(d.item || '') || !rulesRec(d.item)) return;
+        if (hash32(G.slug + '|drop|' + n + '|' + P.shell.steps + '|' + mi + '|' + di) % 10000 < Math.round(num(d.chance, 0) * 10000)) {
+          P.shell.purse.loot[d.item] = num(P.shell.purse.loot[d.item], 0) + 1; got.push(nameOf(d.item));
+        }
+      });
+    });
+    return got;
+  }
+  function tally(list) { var c = {}, o = []; list.forEach(function (n) { c[n] = (c[n] || 0) + 1; }); keys(c).forEach(function (n) { o.push(c[n] > 1 ? n + ' x' + c[n] : n); }); return o.join(', '); }
+  function walkHeal() {
+    if (recoveryMode() !== 'walk' || P.shell.steps % walkSteps() !== 0) return;
+    var changed = false;
+    keys(P.shell.vitals).forEach(function (c) {
+      var v = P.shell.vitals[c];
+      if (!isObj(v) || v.hp <= 0) return;
+      var nh = Math.min(num(v.mh, v.hp), v.hp + Math.max(1, Math.round(num(v.mh, 0) / 100))), nm = Math.min(num(v.mm, v.mp), v.mp + Math.max(v.mm ? 1 : 0, Math.round(num(v.mm, 0) / 100)));
+      if (nh !== v.hp || nm !== v.mp) { v.hp = nh; v.mp = nm; changed = true; }
+    });
+    if (changed) P.statusMemo = null;
+  }
+  function partyBase() {
     var chId = P.st.chapter, ms = buildParty(chId, roster()), owned = ownedMateria(chId), used = {};
     var anyEdit = ms.some(function (m) { return isObj(P.shell.gear[m.chr]); });
     if (!anyEdit) return ms;
@@ -725,6 +787,22 @@ var SagaPlayer = (function () {
     return bySubject('bgd_', 'role', 'biome:grassland') || artList('bgd_')[0] || null;
   }
   function statusIcons() { var out = {}; artList('ico_').forEach(function (i) { if (i.subject && i.subject.kind === 'sta') out[i.subject.ref] = i.id; }); return out; }
+  // A plain sentence on what an ability or item does, from its Rules record.
+  function ablTip(x) {
+    var rid = x.item ? (rulesRec(x.item) || {}).effect : x.id, a = rulesRec(rid), r = x.item ? rulesRec(x.item) : null;
+    if (!a) return r && r.name ? r.name : '';
+    var side = a.targeting && a.targeting.side, all = a.targeting && a.targeting.scope === 'all';
+    var who = side === 'self' ? 'the user' : side === 'ally' ? (all ? 'all allies' : 'one ally') : side === 'any' ? (all ? 'everyone' : 'any one') : (all ? 'all foes' : 'one foe');
+    var what = a.revive ? 'Revives ' + who + '.' : a.kind === 'heal' ? 'Restores HP to ' + who + '.' : a.kind === 'status' ? 'Affects ' + who + '.' : (a.kind === 'magic' || a.kind === 'summon' ? 'Magic damage to ' : 'Damage to ') + who + '.';
+    var bits = [what];
+    if (a.element) bits.push(nameOf(a.element) + '.');
+    if (a.power) bits.push('Power ' + a.power + '.');
+    var st = (a.statusEffects || []).map(function (e) { return nameOf(e.sta) + (e.chance != null && e.chance < 1 ? ' ' + Math.round(e.chance * 100) + '%' : ''); });
+    if (st.length) bits.push('Can cause ' + st.join(', ') + '.');
+    if (a.chargeTicks) bits.push('Takes time to cast.');
+    var d = a.description || (r && r.description);
+    return (d ? d + ' ' : '') + bits.join(' ');
+  }
   function startBattle(o) {
     stopWalking();
     closeOverlay();
@@ -732,7 +810,7 @@ var SagaPlayer = (function () {
     P.mode = 'battle';
     var party = partyMembers(), weatherId = o.zone && o.zone.weather ? o.zone.weather : null;
     var seed = (hash32(G.slug + '|' + P.shell.steps + '|' + o.trp + '|' + (P.battles = (P.battles || 0) + 1)) % 2147483646) + 1;
-    var data = { ruleset: G.b.charter.ruleset, records: G.b.rules, party: party, troopId: o.trp, weatherId: weatherId };
+    var kit = battleKit(), data = { ruleset: G.b.charter.ruleset, records: G.b.rules, party: party, troopId: o.trp, weatherId: weatherId, inventory: kit };
     var S;
     try { S = EB.init(data, seed, { waitMode: true }); } catch (e) {
       P.faults.push({ code: 'battle', message: e.message });
@@ -744,7 +822,7 @@ var SagaPlayer = (function () {
     var pres = ER.createPresenter({ art: G.b.art, cache: G.cache, ctx: UI.ctx, w: G.W, h: G.H, snapshot: S, pacing: 'wait', speed: SET.speed, cue: battleCue,
       layout: { partySide: 'right' }, entries: G.ent, bgd: battleBackground(o), wov: wov, ui: { window: G.kit.window, font: G.kit.font, cursor: G.kit.cursor }, seed: seed, icons: statusIcons() });
     var tickRate = num(((G.b.charter.ruleset || {}).battle || {}).tickRate, 30);
-    BT = { o: o, S: S, P: pres, acc: 0, ended: false, auto: SET.autoBattle || !!P.botAuto, menuKey: '', level: 'root', cmd: null, abl: null, tickRate: tickRate, endT: 0, canEscape: o.canEscape !== false };
+    BT = { o: o, S: S, P: pres, acc: 0, ended: false, auto: SET.autoBattle || !!P.botAuto, menuKey: '', level: 'root', cmd: null, abl: null, tickRate: tickRate, endT: 0, canEscape: o.canEscape !== false, kit: kit };
     playMusic(troopIsBoss(o.trp) ? 'boss' : 'battle', true);
     live('Battle! ' + S.units.filter(function (u) { return u.side === 'foe'; }).map(function (u) { return u.name; }).join(', '));
   }
@@ -791,12 +869,16 @@ var SagaPlayer = (function () {
     var s = BT;
     BT = null;
     closeOverlay();
-    var o = s.o;
+    var o = s.o, res = s.S.result;
+    spendPack(res, s.kit || {});
+    if (outcome === 'win' || outcome === 'flee') takeVitals(res);
     if (o.source === 'encounter') {
       if (outcome === 'win') {
         var gil = 0, t = rulesRec(o.trp);
         (t && t.members || []).forEach(function (m) { var e = rulesRec(m.enm); gil += e ? num(e.gil, 0) : 0; });
-        if (gil) { P.shell.purse.gil += gil; toast('Victory! ' + gil + ' gil.'); }
+        var found = rollDrops(o.trp);
+        if (gil) P.shell.purse.gil += gil;
+        if (gil || found.length) toast('Victory!' + (gil ? ' ' + gil + ' gil.' : '') + (found.length ? ' Found ' + tally(found) + '.' : ''));
         P.shell.safe = 8;
       }
     }
@@ -841,7 +923,7 @@ var SagaPlayer = (function () {
     function fire(x, uid) {
       var tgt = uid || (x.side === 'ally' ? aw.targets.party[0] : aw.targets.foe[0]);
       closeOverlay();
-      if (battleGive({ type: 'command', actor: aw.actor, abl: x.id, target: tgt })) sfx('ui', 'confirm');
+      if (battleGive({ type: 'command', actor: aw.actor, abl: x.id, item: x.item, target: tgt })) sfx('ui', 'confirm');
       BT.level = 'root'; BT.cmd = null; BT.P.setCursor(null); BT.menuKey = '';
     }
     var back = null;
@@ -855,16 +937,21 @@ var SagaPlayer = (function () {
         }
         grid.appendChild(item(c.label, c.abls.length > 1 ? c.abls.length + ' abilities' : (c.abls[0] && c.abls[0].mp ? c.abls[0].mp + ' MP' : ''), function () {
           BT.cmd = c.key;
-          if (c.abls.length === 1) { BT.abl = c.abls[0].id; BT.level = 'targets'; if (c.abls[0].side === 'self') { fire(c.abls[0], null); return; } } else BT.level = 'abls';
+          if (c.abls.length === 1 && (c.key === 'attack' || c.key === 'limit')) { BT.abl = c.abls[0].id; BT.level = 'targets'; if (c.abls[0].side === 'self') { fire(c.abls[0], null); return; } } else BT.level = 'abls';
           sfx('ui', 'move');
           paintBattleMenu();
         }, { disabled: !c.abls.some(function (x) { return x.ok; }) }));
       });
     } else if (BT.level === 'abls') {
       back = function () { BT.level = 'root'; BT.abl = null; paintBattleMenu(); };
-      cmd.abls.forEach(function (x) {
-        grid.appendChild(item(x.name, (x.mp ? x.mp + ' MP' : 'Free') + (x.scope === 'all' ? ' | all' : ''), function () { BT.abl = x.id; if (x.side === 'self') { fire(x, null); return; } BT.level = 'targets'; paintBattleMenu(); }, { disabled: !x.ok }));
+      var tip = el('p', 'sg-dim sg-desc', '');
+      cmd.abls.forEach(function (x, xi) {
+        var b = item(x.name, x.item ? 'x' + x.qty : (x.mp ? x.mp + ' MP' : 'Free') + (x.scope === 'all' ? ' | all' : ''), function () { BT.abl = x.id; if (x.side === 'self') { fire(x, null); return; } BT.level = 'targets'; paintBattleMenu(); }, { disabled: !x.ok });
+        ['focus', 'pointerenter'].forEach(function (n) { b.addEventListener(n, function () { tip.textContent = ablTip(x); }); });
+        grid.appendChild(b);
+        if (!xi) tip.textContent = ablTip(x);
       });
+      win.appendChild(tip);
     } else {
       var ab = cmd.abls.filter(function (x) { return x.id === BT.abl; })[0];
       if (!ab) { BT.level = 'root'; paintBattleMenu(); return; }
@@ -1149,7 +1236,9 @@ var SagaPlayer = (function () {
     list.appendChild(item('Status', '', function () { statusMenu(); }));
     list.appendChild(item('Equip and Materia', '', function () { equipMenu(0); }));
     list.appendChild(item('Items', '', function () { itemsMenu(); }));
+    if (recoveryMode() !== 'battle') list.appendChild(item('Magic', '', function () { magicMenu(); }));
     list.appendChild(item('Journal', '', function () { journalMenu(); }));
+    if (WD.owRec) list.appendChild(item('World map', '', function () { worldMapMenu(); }));
     if (held['vehicle:airship'] && curMap().kind === 'overworld') list.appendChild(item('Airship', '', function () { airshipMenu(); }));
     list.appendChild(item('Save', '', function () { slotsMenu('save', mainMenu); }));
     list.appendChild(item('Settings', '', function () { settingsMenu(mainMenu); }));
@@ -1223,11 +1312,81 @@ var SagaPlayer = (function () {
     pn.body.appendChild(el('p', 'sg-note', 'Gear up to tier ' + chapterTier() + ' is yours this chapter. Optimize restores the layout the guild recommends.'));
     openOverlay(pn.win, { kind: 'menu', back: mainMenu });
   }
+  // Healing away from a battle: a member list, then a call into ENGINE_BATTLE's own heal math.
+  function pickTarget(title, back, pick) {
+    var pn = panel(title, back), list = el('div', 'sg-list');
+    partyStats().forEach(function (u, i) { list.appendChild(item(u.name, u.hp + ' / ' + u.maxHp + ' HP, ' + u.mp + ' / ' + u.maxMp + ' MP', function () { pick(i); })); });
+    pn.body.appendChild(list);
+    openOverlay(pn.win, { kind: 'menu', back: back });
+  }
+  function useOutside(req, again) {
+    var maxes = {};
+    partyStats().forEach(function (u) { maxes[u.ref] = { mh: u.maxHp, mm: u.maxMp }; });
+    var r;
+    try { r = EB.useOutside({ ruleset: G.b.charter.ruleset, records: G.b.rules, party: partyMembers(), troopId: null, weatherId: null, inventory: battleKit() }, (hash32(G.slug + '|use|' + P.shell.steps + '|' + (P.uses = (P.uses || 0) + 1)) % 2147483646) + 1, req); } catch (e) { r = { error: e.message }; }
+    if (!r || r.error) { toast(r && r.error ? r.error : 'That did nothing.'); sfx('ui', 'error'); again(); return; }
+    r.party.forEach(function (u) { var m = maxes[u.chr] || {}; P.shell.vitals[u.chr] = { hp: u.hp, mp: u.mp, mh: m.mh || u.hp, mm: m.mm || u.mp }; });
+    if (req.item) packTake(req.item, 1);
+    P.statusMemo = null;
+    sfx('ui', 'confirm');
+    toast(r.gained > 0 ? 'Restored ' + r.gained + ' HP.' : 'Nothing happened.');
+    again();
+  }
+  function magicMenu() {
+    var pn = panel('Magic', mainMenu), list = el('div', 'sg-list'), tip = el('p', 'sg-dim sg-desc', ''), any = false, rows;
+    try { rows = EB.outsideAbilities({ ruleset: G.b.charter.ruleset, records: G.b.rules, party: partyMembers(), troopId: null, weatherId: null, inventory: {} }); } catch (e) { rows = []; }
+    rows.forEach(function (m, mi) {
+      if (!m.abls || !m.abls.length) return;
+      m.abls.forEach(function (x) {
+        any = true;
+        var b = item(m.name + ': ' + x.name, x.mp + ' MP', function () { pickTarget(x.name, magicMenu, function (idx) { useOutside({ actor: mi, abl: x.id, target: idx }, magicMenu); }); });
+        ['focus', 'pointerenter'].forEach(function (n) { b.addEventListener(n, function () { tip.textContent = ablTip({ id: x.id }); }); });
+        list.appendChild(b);
+      });
+    });
+    if (!any) pn.body.appendChild(el('p', 'sg-dim', 'No one knows healing magic yet.'));
+    else { pn.body.appendChild(list); pn.body.appendChild(tip); }
+    openOverlay(pn.win, { kind: 'menu', back: mainMenu });
+  }
+  // The whole overworld drawn once at tile size, then fitted to the window. A gold marker is the party, or the site it is in.
+  function worldMapMenu() {
+    var pn = panel('World map', mainMenu), om = WD.owRec ? mapData(WD.owRec.id) : null, T = G.T;
+    if (!om) { pn.body.appendChild(el('p', 'sg-dim', 'There is no world map in this game.')); openOverlay(pn.win, { kind: 'menu', back: mainMenu }); return; }
+    var cv = makeCanvas(om.w * T, om.h * T), cx = cv.getContext('2d'), held = heldKeys();
+    cx.imageSmoothingEnabled = false;
+    try { ET.drawMap(cx, G.cache, om, { x: 0, y: 0, w: om.w * T, h: om.h * T }, 0); } catch (e) { cx.fillStyle = '#123'; cx.fillRect(0, 0, cv.width, cv.height); }
+    cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
+    function dot(tx, ty, col, r) { var x = tx * T + T / 2, y = ty * T + T / 2; cx.fillStyle = '#000'; cx.beginPath(); cx.arc(x, y, r + 2, 0, 6.2832); cx.fill(); cx.fillStyle = col; cx.beginPath(); cx.arc(x, y, r, 0, 6.2832); cx.fill(); }
+    var names = [];
+    (WD.owRec.sites || []).forEach(function (st) {
+      if (!Array.isArray(st.entrance) || !siteOpen(st, held)) return;
+      dot(st.entrance[0], st.entrance[1], st.role === 'boss' ? '#d05050' : '#f2f2f2', Math.max(6, om.w * T / 90));
+      names.push(nameOf(st.site));
+    });
+    var here = curMap(), at = null;
+    if (here && here.id === om.id) at = [Math.round(P.walker ? P.walker.fx : P.shell.x), Math.round(P.walker ? P.walker.fy : P.shell.y)];
+    else { var se = siteEnterOf(here && here.id); if (se && Array.isArray(se.entrance)) at = se.entrance; }
+    if (at) dot(at[0], at[1], '#f2c94c', Math.max(8, om.w * T / 55));
+    cv.className = 'sg-worldmap';
+    pn.body.appendChild(cv);
+    pn.body.appendChild(el('p', 'sg-dim', (at ? 'Gold is the party. ' : '') + 'White is a place you can reach, red is trouble.' + (names.length ? ' Places: ' + esc(names.join(', ')) + '.' : '')));
+    openOverlay(pn.win, { kind: 'menu', back: mainMenu, keepText: false });
+  }
   function itemsMenu() {
     var pn = panel('Items', mainMenu), held = heldKeys(), any = false;
     var gil = num(P.st.gil, 0) + num(P.shell.purse.gil, 0);
     pn.body.appendChild(el('div', 'sg-row', '<span>Gil</span><strong>' + gil + '</strong>'));
-    keys(P.st.items).forEach(function (id) { var q = num(P.st.items[id], 0); if (q > 0) { any = true; pn.body.appendChild(el('div', 'sg-row', '<span>' + esc(nameOf(id)) + '</span><span>x' + q + '</span>')); } });
+    var pk = packCounts(), usable = recoveryMode() !== 'battle', tipP = el('p', 'sg-dim sg-desc', ''), listB = el('div', 'sg-list');
+    keys(pk).forEach(function (id) {
+      var q = pk[id], r = rulesRec(id), fx = r && r.kind === 'consumable' ? rulesRec(r.effect) : null;
+      any = true;
+      if (usable && fx && fx.kind === 'heal' && !(fx.targeting && fx.targeting.side === 'foe')) {
+        var b = item(nameOf(id), 'x' + q, function () { pickTarget('Use ' + nameOf(id), itemsMenu, function (idx) { useOutside({ actor: 0, abl: 'item:' + id, item: id, target: idx }, itemsMenu); }); });
+        ['focus', 'pointerenter'].forEach(function (n) { b.addEventListener(n, function () { tipP.textContent = ablTip({ item: id }); }); });
+        listB.appendChild(b);
+      } else pn.body.appendChild(el('div', 'sg-row', '<span>' + esc(nameOf(id)) + '</span><span>x' + q + '</span>'));
+    });
+    if (listB.children.length) { pn.body.appendChild(listB); pn.body.appendChild(tipP); }
     var keyItems = keys(held).filter(function (k) { return /^item:seal:|^vehicle:/.test(k); });
     if (keyItems.length) {
       pn.body.appendChild(el('h3', '', 'Key items'));
