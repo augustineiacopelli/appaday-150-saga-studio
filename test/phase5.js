@@ -60,7 +60,7 @@ async function frameOf(page) {
   return f;
 }
 async function settle(f) {
-  return f.evaluate(() => { const D = SagaPlayer.debug; D.pause(true); for (let i = 0; i < 300; i++) { const s = D.tick(100, 25); if (s.mode === 'event') { if (s.text || s.card) D.press('a'); continue; } if (s.mode === 'battle') continue; return s; } return D.state(); });
+  return f.evaluate(() => { const D = SagaPlayer.debug; D.pause(true); for (let i = 0; i < 300; i++) { const s = D.tick(100, 25); if (s.mode === 'title') { D.press('a'); continue; } if (s.mode === 'event') { if (s.text || s.card) D.press('a'); continue; } if (s.mode === 'battle') continue; return s; } return D.state(); });
 }
 async function testOpen(page, req) { return page.evaluate((r) => { Studio.testplay.close(true); return Studio.testplay.open(r); }, req); }
 

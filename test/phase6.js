@@ -85,7 +85,7 @@ async function game(br, file, o) {
   return { ctx, page, errors, requests };
 }
 async function settleText(page) {
-  return page.evaluate(() => { const D = SagaPlayer.debug; D.pause(true); for (let i = 0; i < 200; i++) { const s = D.tick(100, 25); if (s.mode === 'event') { if (s.text || s.card) D.press('a'); continue; } return s; } return D.state(); });
+  return page.evaluate(() => { const D = SagaPlayer.debug; D.pause(true); for (let i = 0; i < 200; i++) { const s = D.tick(100, 25); if (s.mode === 'title') { D.press('a'); continue; } if (s.mode === 'event') { if (s.text || s.card) D.press('a'); continue; } return s; } return D.state(); });
 }
 // The inline scripts of a built page, in order: [{attrs, text}].
 function scripts(html) { return [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/script>/g)].map((m) => ({ attrs: m[1], text: m[2] })); }

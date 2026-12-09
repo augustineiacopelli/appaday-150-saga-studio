@@ -243,5 +243,8 @@ body {
 .sg-keys a { color: #8f8ea8; display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; vertical-align: middle; }
 
 /* Pixel-font menu words: the canvas is the picture, the hidden span keeps the real text. */
-.sg-px { image-rendering: pixelated; image-rendering: crisp-edges; display: inline-block; vertical-align: middle; flex: none; }
+.sg-px { image-rendering: pixelated; image-rendering: crisp-edges; display: inline-block; vertical-align: middle; flex: 0 1 auto; min-width: 0; max-width: 100%; height: auto; }
+.sg-item, .sg-item small, .sg-head h3, .sg-row span { min-width: 0; }
+.sg-item small { flex: 0 1 auto; overflow: hidden; }
+.sg-head h3 { flex: 1 1 0; overflow: hidden; }
 .sg-px-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

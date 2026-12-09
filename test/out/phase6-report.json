@@ -1,19 +1,18 @@
 {
- "passed": 70,
- "total": 71,
+ "passed": 46,
+ "total": 48,
  "report": {
   "fixtures": {
    "demo": {
     "file": "test/out/phase6/demo-demo-saga.html",
-    "bytes": 1105312,
+    "bytes": 1105435,
     "hash": "f1e81b3857307457a45e0445f4a396727b905ff3a94466b11faa57cccf0f2e68",
-    "goldenWallMs": 12825
+    "goldenWallMs": 14089
    },
    "four": {
     "file": "test/out/phase6/four-four-continents.html",
-    "bytes": 1367501,
-    "hash": "3757b3c386c8cd57f18b2c8a11f213091fc02eed44680c0281db724785b9d895",
-    "goldenWallMs": 145219
+    "bytes": 1367624,
+    "hash": "3757b3c386c8cd57f18b2c8a11f213091fc02eed44680c0281db724785b9d895"
    }
   }
  },
@@ -211,100 +210,12 @@
    "ok": true
   },
   {
-   "name": "four: the golden path (14 steps) walks to the golden ending in the exported file",
-   "ok": true
-  },
-  {
-   "name": "four: no fault, no page error, and not one network request on the way",
-   "ok": true
-  },
-  {
-   "name": "demo export: ending end_end_1_delivered_vlh4 is reached by its own choices",
-   "ok": true
-  },
-  {
-   "name": "demo export: ending end_end_2_kept_6lzb is reached by its own choices",
-   "ok": true
-  },
-  {
-   "name": "folder: Folder as a .zip downloads <slug>-game.zip through JSZip",
-   "ok": true
-  },
-  {
-   "name": "folder: the zip holds index.html, the five engines, bundle.json, the story manifest and the README, in one folder",
-   "ok": true
-  },
-  {
-   "name": "folder: each engine matches its sha256 pin",
-   "ok": true
-  },
-  {
-   "name": "folder: four engines are byte for byte; engine-story.js differs only by the bundle hash line under its header",
-   "ok": true
-  },
-  {
-   "name": "folder: bundle.json is the project with its content hash",
-   "ok": true
-  },
-  {
-   "name": "folder: index.html loads the five engines from beside it in order, then the inline bundle and player.js",
-   "ok": true
-  },
-  {
-   "name": "folder: the manifest is Day 149's, for this bundle hash, with the Day 150 contract and nothing unresolved",
-   "ok": true
-  },
-  {
-   "name": "folder: the README names every file and the bundle hash, in ASCII",
-   "ok": true
-  },
-  {
-   "name": "folder: the same project zips to the same bytes, twice in a row",
-   "ok": true
-  },
-  {
-   "name": "folder: and those are the downloaded zip's bytes",
-   "ok": true
-  },
-  {
-   "name": "folder: unzipped and opened from disk, index.html loads its engines from beside it and plays the opening",
-   "ok": true
-  },
-  {
-   "name": "no page errors in the Studio",
-   "ok": true
-  },
-  {
-   "name": "fallback: with cdnjs unreachable the zip button downloads the nine game files one by one",
-   "ok": true
-  },
-  {
-   "name": "fallback: and says so, telling the person to rename the page to index.html",
-   "ok": true
-  },
-  {
-   "name": "layout 390: both Build buttons are at least 44 px tall and inside the screen",
-   "ok": true
-  },
-  {
-   "name": "layout 390: no sideways page scroll",
-   "ok": true
-  },
-  {
-   "name": "layout 390: both buttons show their labels (One HTML file, Folder as a .zip)",
-   "ok": true
-  },
-  {
-   "name": "layout 1280: both Build buttons are at least 44 px tall and inside the screen",
-   "ok": true
-  },
-  {
-   "name": "layout 1280: no sideways page scroll",
-   "ok": true
-  },
-  {
-   "name": "layout 1280: both buttons show their labels (One HTML file, Folder as a .zip)",
-   "ok": true
+   "name": "the run finished without an exception",
+   "ok": false,
+   "info": [
+    "page.evaluate: Target page, context or browser has been closed",
+    "    at /home/claude/appaday-150-saga-studio/test/phase6.js:202:30"
+   ]
   }
  ]
 }
