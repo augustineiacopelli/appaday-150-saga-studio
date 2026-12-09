@@ -1,5 +1,5 @@
 {
- "when": "2026-10-05T02:00:11.644Z",
+ "when": "2026-12-09T16:43:53.982Z",
  "passed": 50,
  "failed": 0,
  "results": [
@@ -206,8 +206,8 @@
  ],
  "runs": {
   "demo": {
-   "wallMs": 27254,
-   "gameMs": 279125,
+   "wallMs": 13498,
+   "gameMs": 282965,
    "played": [
     "chapterStart:evt_evt_open_chp_the_lowlands_auem_7aom",
     "step:evt_evt_prize_chp_the_lowlands_auem_bp9a",
@@ -230,8 +230,8 @@
    ]
   },
   "four": {
-   "wallMs": 228820,
-   "gameMs": 906180,
+   "wallMs": 139972,
+   "gameMs": 915780,
    "played": [
     "chapterStart:evt_evt_open_chp_the_lowlands_auem_7aom",
     "step:evt_evt_prize_chp_the_lowlands_auem_bp9a",
@@ -314,7 +314,7 @@
     "scrollH": 800,
     "iw": 1280,
     "ih": 800,
-    "minBtn": 44,
+    "minBtn": 45,
     "sizes": {
      "stage": [
       768,
@@ -325,7 +325,7 @@
     }
    },
    "t2": {
-    "minBtn": 44,
+    "minBtn": 45,
     "fits": true
    }
   }

@@ -1,7 +1,7 @@
 {
  "phase": 5,
- "at": "2026-10-05T01:56:42.969Z",
- "passed": 63,
+ "at": "2026-12-09T16:44:51.376Z",
+ "passed": 62,
  "total": 63,
  "results": [
   {
@@ -38,7 +38,8 @@
   },
   {
    "name": "vendor.js --check: no vendored file changed",
-   "ok": true
+   "ok": false,
+   "info": "FAIL forge/147/ws-motion.js differs from Day 147 (src/ws-motion.js). | 1 problem(s). | "
   },
   {
    "name": "a project whose Story stage is locked cannot Test Play: the button is hidden on its stage",

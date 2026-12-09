@@ -448,6 +448,13 @@ var SagaPlayer = (function () {
         return;
       }
       case 'wait': FX.wait = clamp(num(e.frames, 30), 1, 600) * 1000 / 60; FX.after = nextEffect; return;
+      case 'card': {
+        var hold = e.hold === undefined ? 180 : clamp(num(e.hold, 180), 0, 600);
+        FX.card = { e: e, t: 0, inMs: 600, hold: hold > 0 ? hold * 1000 / 60 : 0, outMs: 500, out: false, outT: 0 };
+        return;
+      }
+      case 'flash': FX.flash = { t: 0, ms: clamp(num(e.frames, 20), 1, 120) * 1000 / 60, color: e.color || 'white' }; FX.wait = FX.flash.ms * 0.6; FX.after = nextEffect; return;
+      case 'shake': FX.shake = { t: 0, ms: clamp(num(e.frames, 40), 1, 300) * 1000 / 60, power: clamp(num(e.power, 2), 1, 3) }; nextEffect(); return;
       case 'music':
         if (e.stop === true) { stopMusic(400); P.storyMusic = 'stop'; }
         else if (e.mus) { P.storyMusic = e.mus; playTrack(e.mus); }
@@ -1458,7 +1465,7 @@ var SagaPlayer = (function () {
     audioUnlock();
     if (UI.veil && !UI.veil.dataset.passive) return;
     if (UI.overlay) { overlayPress(btn); return; }
-    if (P.mode === 'event') { if (btn === 'a' || btn === 'b') { if (TXT.cur) advanceText(); } return; }
+    if (P.mode === 'event') { if (btn === 'a' || btn === 'b') { if (FX.card) { cardKey(); } else if (TXT.cur) advanceText(); } return; }
     if (P.mode === 'field') {
       if (btn === 'a') interact();
       else if (btn === 'menu' || btn === 'b') openMenu();
@@ -1655,10 +1662,46 @@ var SagaPlayer = (function () {
     }
     ctx.globalAlpha = 1;
   }
+  // Cards: full screen text over black or a backdrop. A card with a hold runs by itself; one without waits for a key.
+  function cardKey() {
+    var c = FX.card;
+    if (!c || c.out) return;
+    if (c.t < c.inMs) { c.t = c.inMs; return; }
+    c.out = true; c.outT = 0;
+  }
+  function stepCard(dt) {
+    var c = FX.card;
+    if (!c) return;
+    if (c.out) { c.outT += dt; if (c.outT >= c.outMs) { FX.card = null; nextEffect(); } return; }
+    c.t += dt;
+    if (c.hold > 0 && c.t >= c.inMs + c.hold) { c.out = true; c.outT = 0; }
+  }
+  function drawCard(ctx, t) {
+    var c = FX.card;
+    if (!c) return;
+    var e = c.e, u = G.u, font = G.font, a = c.out ? 1 - Math.min(1, c.outT / c.outMs) : Math.min(1, c.t / c.inMs);
+    var bg = e.bgd ? artRec(e.bgd) : null;
+    ctx.globalAlpha = c.out ? a : 1;
+    if (bg) { try { ER.bg.draw(ctx, bg, t, G.W, G.H, { entries: G.ent }); ctx.fillStyle = 'rgba(0,0,0,0.35)'; ctx.fillRect(0, 0, G.W, G.H); } catch (er) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, G.W, G.H); } }
+    else { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, G.W, G.H); }
+    ctx.globalAlpha = a;
+    var style = e.style || 'narration', k = (style === 'title' ? 3 : style === 'chapter' || style === 'end' ? 2 : 1) * u;
+    var color = style === 'title' ? '#f0d070' : style === 'end' ? '#f0d070' : '#e8e8f0';
+    var lines = [];
+    String(e.text || '').split('\n').forEach(function (ln) { EU.wrap(font, ln, G.W - 24 * u, k).forEach(function (w2) { lines.push(w2); }); });
+    var lh = font.line * k + (style === 'narration' ? 2 * u : 0), sub = e.sub ? EU.wrap(font, String(e.sub), G.W - 24 * u, u) : [], subLh = font.line * u + u;
+    var total = lines.length * lh + (sub.length ? 6 * u + sub.length * subLh : 0), y = Math.round((G.H - total) / 2);
+    lines.forEach(function (ln, i) { EU.text(ctx, font, ln, G.W / 2, y + i * lh, { color: color, shadow: '#201008', scale: k, align: 'center' }); });
+    y += lines.length * lh + 6 * u;
+    sub.forEach(function (ln, i) { EU.text(ctx, font, ln, G.W / 2, y + i * subLh, { color: '#c0c0d0', shadow: '#000000', scale: u, align: 'center' }); });
+    if (!c.hold && !c.out && c.t >= c.inMs && Math.floor(t / 450) % 2 === 0) EU.text(ctx, font, '...', G.W / 2, G.H - (font.line + 4) * u, { color: '#8888a0', scale: u, align: 'center' });
+    ctx.globalAlpha = 1;
+  }
   function draw(t) {
     var ctx = UI.ctx;
     if (!ctx) return;
     ctx.setTransform(1, 0, 0, 1, 0, 0);
+    if (FX.shake) { var sk = FX.shake.power * G.u, fall = 1 - FX.shake.t / FX.shake.ms; ctx.translate(Math.round(Math.sin(FX.shake.t * 0.09) * sk * fall), Math.round(Math.cos(FX.shake.t * 0.13) * sk * fall)); }
     ctx.imageSmoothingEnabled = false;
     if (P.mode === 'boot') { ctx.fillStyle = '#05050a'; ctx.fillRect(0, 0, G.W, G.H); return; }
     if (P.mode === 'title') drawTitle(ctx, t);
@@ -1667,7 +1710,8 @@ var SagaPlayer = (function () {
     else if (P.mode === 'gameover') drawEnd(ctx, t, true);
     else { drawField(ctx, t); drawBanner(ctx); }
     if (FX.fade > 0) { ctx.globalAlpha = clamp(FX.fade, 0, 1); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, G.W, G.H); ctx.globalAlpha = 1; }
-    if (FX.flash) { var p = FX.flash.t / FX.flash.ms; ctx.globalAlpha = Math.max(0, 0.7 * (1 - p)); ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, G.W, G.H); ctx.globalAlpha = 1; }
+    if (FX.card) drawCard(ctx, t);
+    if (FX.flash) { var p = FX.flash.t / FX.flash.ms; ctx.globalAlpha = Math.max(0, 0.7 * (1 - p)); ctx.fillStyle = FX.flash.color === 'red' ? '#e03030' : FX.flash.color === 'gold' ? '#f0d070' : '#ffffff'; ctx.fillRect(0, 0, G.W, G.H); ctx.globalAlpha = 1; }
     if (P.mode === 'event' || (UI.overlay && UI.overlay.keepText)) drawWindowText(ctx, t);
   }
 
@@ -1690,6 +1734,8 @@ var SagaPlayer = (function () {
       FX.wait -= dt;
       if (FX.wait <= 0) { FX.wait = 0; var a2 = FX.after; FX.after = null; if (a2) a2(); }
     }
+    if (FX.card) stepCard(dt);
+    if (FX.shake) { FX.shake.t += dt; if (FX.shake.t >= FX.shake.ms) FX.shake = null; }
     if (FX.move) stepMoveActor(dt);
     if (TXT.cur && TXT.cur.open < 1) TXT.cur.open = Math.min(1, TXT.cur.open + dt / 140);
     if (TXT.cur && TXT.cur.open >= 1 && TXT.cur.shown < pageChars(TXT.cur)) { TXT.cur.t += dt; TXT.cur.shown = Math.min(pageChars(TXT.cur), TXT.cur.t * (TEXT_CPS[SET.text] || 56) / 1000); }
@@ -1928,6 +1974,7 @@ var SagaPlayer = (function () {
         return { mode: P.mode, map: P.shell && P.shell.map, x: P.shell && P.shell.x, y: P.shell && P.shell.y, dir: P.walker && P.walker.dir, moving: !!(P.walker && P.walker.moving), autopilot: !!P.autopilot,
           chapter: P.st && P.st.chapter, ending: P.st && P.st.ending, hash: P.st && !P.st.run ? H.hash(P.st) : null, overlay: o ? o.kind : null,
           text: TXT.cur ? { name: TXT.cur.name, lines: TXT.cur.pages[TXT.cur.page] } : null,
+          card: FX.card ? { text: String(FX.card.e.text || ''), style: FX.card.e.style || 'narration' } : null,
           choices: o && o.kind === 'choice' ? Array.prototype.map.call(o.node.querySelectorAll('.sg-item span'), function (s) { return s.textContent; }) : null,
           battle: BT ? { trp: BT.o.trp, auto: BT.auto, ended: BT.ended, awaiting: !!awaiting() } : null, faults: P.faults.length, steps: P.shell && P.shell.steps, warnings: G.warnings.slice() };
       },
