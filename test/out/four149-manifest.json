@@ -329,8 +329,8 @@
         "global": "ENGINE_RENDER",
         "owner": 147,
         "version": "1.0.0",
-        "bytes": 222224,
-        "sha256": "a0bd495cd498092b02034619f6ea390e94e9ab013c0c31ee61234f50bd2a50b8"
+        "bytes": 221898,
+        "sha256": "543e734d0f65cfcda506deb8b98b0a292e8a6ce2c49f66069d28e9860439f771"
       },
       {
         "key": "audio",
@@ -1007,7 +1007,7 @@
       "file": "engine-render.js",
       "version": "1.0.0",
       "owner": 147,
-      "sha256": "a0bd495cd498092b02034619f6ea390e94e9ab013c0c31ee61234f50bd2a50b8"
+      "sha256": "543e734d0f65cfcda506deb8b98b0a292e8a6ce2c49f66069d28e9860439f771"
     },
     {
       "key": "audio",

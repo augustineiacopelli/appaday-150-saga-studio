@@ -50,7 +50,7 @@
    },
    "endings": 2,
    "engines": [
-    "engine-render.js a0bd495cd498",
+    "engine-render.js 543e734d0f65",
     "engine-audio.js 4b77f7e55762",
     "engine-world.js 31e79fc9424c",
     "engine-battle.js 2f522032c65a",
@@ -164,7 +164,7 @@
    },
    "endings": 1,
    "engines": [
-    "engine-render.js a0bd495cd498",
+    "engine-render.js 543e734d0f65",
     "engine-audio.js 4b77f7e55762",
     "engine-world.js 31e79fc9424c",
     "engine-battle.js 2f522032c65a",
