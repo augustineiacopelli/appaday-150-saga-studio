@@ -142,7 +142,7 @@ async function judge(page, label, scope) {
       await pp.goto(url + '/player/player.html?bundle=../test/out/four149-bundle.json');
       await pp.waitForFunction(() => window.SagaPlayer && SagaPlayer.debug.state().mode === 'title', null, { timeout: 60000 });
       await judge(pp, 'player ' + vp.name + ' title');
-      await pp.evaluate(() => { const D = SagaPlayer.debug; D.pause(true); D.newGame(); for (let i = 0; i < 400; i++) { const s = D.tick(100, 25); if (s.mode === 'event') { if (s.text || s.card) D.press('a'); continue; } break; } });
+      await pp.evaluate(() => { const D = SagaPlayer.debug; D.pause(true); D.newGame(); for (let i = 0; i < 400; i++) { const s = D.tick(100, 25); if (s.mode === 'title') { D.press('a'); continue; } if (s.mode === 'event') { if (s.text || s.card) D.press('a'); continue; } break; } });
       await judge(pp, 'player ' + vp.name + ' field');
       await pp.evaluate(() => { SagaPlayer.debug.openMenu(); SagaPlayer.debug.tick(100, 25); });
       await judge(pp, 'player ' + vp.name + ' menu');

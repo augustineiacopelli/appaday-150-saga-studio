@@ -830,7 +830,7 @@ var SagaPlayer = (function () {
     var disp = BT.P.display() || {}, who = disp[aw.actor] || {}, win = el('div', 'sg-win sg-win-battle'), head = el('div', 'sg-head'), grid = el('div', 'sg-grid sg-scroll');
     var cmd = BT.cmd ? aw.commands.filter(function (c) { return c.key === BT.cmd; })[0] : null;
     if (BT.level !== 'root' && !cmd) BT.level = 'root';
-    head.appendChild(el('h3', '', esc(who.name || aw.actor) + (cmd && BT.level !== 'root' ? ' &middot; ' + esc(cmd.label) : '')));
+    head.appendChild(el('h3', '', esc(who.name || aw.actor) + (cmd && BT.level !== 'root' ? ': ' + esc(cmd.label) : '')));
     var right = el('div', 'sg-btns');
     right.style.marginTop = '0';
     var autoB = el('button', 'sg-back', 'Auto'); autoB.type = 'button'; autoB.setAttribute('aria-label', 'Auto battle'); autoB.addEventListener('click', function () { BT.auto = true; closeOverlay(); toast('Auto battle on. Open the menu to stop it.'); });
@@ -1145,7 +1145,7 @@ var SagaPlayer = (function () {
   function mainMenu() {
     var held = heldKeys(), win = el('div', 'sg-win sg-win-center'), list = el('div', 'sg-list sg-scroll');
     var gil = num(P.st.gil, 0) + num(P.shell.purse.gil, 0);
-    win.appendChild(el('p', 'sg-dim', esc(chapterName(P.st.chapter)) + ' &middot; ' + esc(placeName(curMap())) + '<br>' + gil + ' gil &middot; ' + fmtTime(P.shell.playMs)));
+    win.appendChild(el('p', 'sg-dim', esc(chapterName(P.st.chapter)) + ', ' + esc(placeName(curMap())) + '<br>' + gil + ' gil, ' + fmtTime(P.shell.playMs)));
     list.appendChild(item('Status', '', function () { statusMenu(); }));
     list.appendChild(item('Equip and Materia', '', function () { equipMenu(0); }));
     list.appendChild(item('Items', '', function () { itemsMenu(); }));
@@ -1269,7 +1269,7 @@ var SagaPlayer = (function () {
     var list = el('div', 'sg-list');
     allSlots().forEach(function (x) {
       if (mode === 'save' && x.slot === 'auto') return;
-      var s = x.save, label = x.slot === 'auto' ? 'Autosave' : 'Slot ' + x.slot, sub = s ? (s.chapter || '') + ' &middot; ' + fmtTime(s.shell && s.shell.playMs || 0) : 'Empty';
+      var s = x.save, label = x.slot === 'auto' ? 'Autosave' : 'Slot ' + x.slot, sub = s ? (s.chapter || '') + ', ' + fmtTime(s.shell && s.shell.playMs || 0) : 'Empty';
       var b = item(label, '', function () {
         if (mode === 'save') { var r = saveTo(x.slot); toast(r.error ? r.error : 'Saved to ' + label + '.'); if (!r.error) sfx('ui', 'confirm'); slotsMenu(mode, back); return; }
         if (!s) return;
@@ -1402,7 +1402,7 @@ var SagaPlayer = (function () {
       try { color = getComputedStyle(par).color || '#e8e8f0'; } catch (e) { color = '#e8e8f0'; }
       EU.text(ctx, font, str, 0, 0, { color: color, shadow: '#000000', scale: 1 });
       cv.className = 'sg-px'; cv.setAttribute('aria-hidden', 'true');
-      cv.style.width = 'calc(' + w + ' * var(--u) * ' + G.u + ')'; cv.style.height = 'calc(' + h + ' * var(--u) * ' + G.u + ')';
+      cv.style.width = 'calc(' + w + ' * var(--u) * ' + G.u + ')';
       var hid = document.createElement('span'); hid.className = 'sg-px-t'; hid.textContent = tn.nodeValue;
       par.replaceChild(hid, tn);
       par.insertBefore(cv, hid);
@@ -1851,7 +1851,7 @@ var SagaPlayer = (function () {
   // Returns null when the test started, else the reason it could not.
   function testStart(t) {
     G.test = t;
-    if (t.kind === 'new') { newGame(); return null; }
+    if (t.kind === 'new') { title(); return null; }
     if (!isObj(t.story)) return 'The Studio sent no story state for this test.';
     var st;
     try { st = ES.save.fromSave(t.story, G.game.idx); } catch (e) { return 'The test state could not be read: ' + e.message; }
