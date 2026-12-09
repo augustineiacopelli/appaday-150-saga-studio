@@ -76,6 +76,7 @@ async function finalOf(key) {
   if (STORY.readiness(b) !== true) throw new Error(key + ': Day 149 readiness is not true: ' + JSON.stringify(STORY.readiness(b)));
   const wc = STORY.worldCheck(b);
   if (wc.length) throw new Error(key + ': Day 149 world check: ' + JSON.stringify(wc));
+  STORY.checks.run(b);
   const out = Kit.buildExport('final', { engines: true });
   const [bundleFile, manFile, engFile] = out.files;
   if (!bundleFile || !manFile || !engFile) throw new Error(key + ': the Final export did not produce bundle, manifest, and engine-story.js');
