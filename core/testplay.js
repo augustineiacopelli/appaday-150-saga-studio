@@ -224,6 +224,7 @@
     OV.log.push(d.type);
     if (d.type === 'saga:ready') { OV.ready = true; post(); }
     else if (d.type === 'saga:started') {
+      try { OV.frame.focus(); if (OV.frame.contentWindow) OV.frame.contentWindow.focus(); } catch (e0) { /* ok */ }
       OV.started = true; OV.startedState = isObj(d.state) ? d.state : null;
       if (d.error) setStatus('Started at the title instead: ' + d.error, 'warn');
       else setStatus(OV.spec.label + '. Saves made here stay with test play.', 'ok');
@@ -263,7 +264,9 @@
     document.body.classList.add('tp-open');
     setStatus('Opening the player...', 'info');
     frame.src = TP.PLAYER;
-    try { close.focus(); } catch (e) { /* ok */ }
+    // Keys must reach the game, not the Close button: Enter on a focused Close would shut the frame.
+    frame.addEventListener('load', function () { try { frame.focus(); if (frame.contentWindow) frame.contentWindow.focus(); } catch (e) { /* ok */ } });
+    try { frame.focus(); } catch (e) { /* ok */ }
     return { ok: true, spec: res.spec };
   };
   TP.close = function (quiet) {
