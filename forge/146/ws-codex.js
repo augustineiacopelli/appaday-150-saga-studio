@@ -122,6 +122,7 @@
         fd('sta', 'Status', 'ref', { required: true, refPrefix: 'sta_' }),
         fd('chance', 'Chance', 'num', { min: 0, max: 1, help: 'Zero to one.' })
       ] }),
+      fd('revive', 'Revives', 'bool', { help: 'Heal kind only. Brings a fallen ally back with the healed amount of HP. Use it for a Phoenix Down item or a Raise spell.' }),
       fd('range', 'Range', 'int', { min: 0, max: 20, help: 'Optional tactics seam.' }),
       fd('area', 'Area', 'int', { min: 0, max: 10, help: 'Optional tactics seam.' }),
       fwd('animation', 'Animation', 'anm_'),

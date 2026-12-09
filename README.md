@@ -130,6 +130,26 @@ node phase6.js        # 71 checks in headless Chromium: static rules and the pla
                       # played from disk, the cdnjs fallback, and layout at 390 and 1280
 ```
 
+## After ship: the Game stage polish
+
+These changes came from playing the Lantern and the Storm in Test Play and are all in the player.
+
+Test Play. A new game now starts at the title screen like a real play, and the game frame, not the Close button, takes the keyboard focus.
+
+Looks. Menu text is drawn in the game's own pixel font as small canvases that shrink to fit their row, so long names and hints no longer overlap. Foes and heroes both stand in the ground band below the horizon.
+
+Cutscenes. Title, opening and ending scenes come from Day 149's scenes (card, flash, shake) and are drawn by the player.
+
+Recovery. The Charter's Recovery setting is honored. Outside the default mode HP and MP carry between battles in the save, a fallen member comes back at 1 HP after a won or fled battle, and walk mode heals 1 percent per the Charter's step count while standing members walk.
+
+Items and drops. The pack is what the story gave plus what battles dropped. Battles get an Item command, the Items menu uses healing and reviving items, and the Magic menu casts healing spells. Both show who can be targeted and what is left. The ability lists in battle show a one sentence description under the list.
+
+Flee and revive. Flee uses the troop's Flee chance. A reviving ability only offers fallen allies as targets.
+
+World map. The main menu has a World map screen with the party in gold, reachable places in white and bosses in red.
+
+Run order for engine changes: Day 146 first, then `node build.js --revendor` in Day 149, then `node vendor.js` here and put forge/147/ws-motion.js back with git checkout (its drift is a known failure).
+
 ## Phase 7: tests, layout, ship
 
 Four more suites hold the whole thing together. Run phase6.js first: the two that read built games read the files it writes.
