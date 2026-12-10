@@ -355,8 +355,8 @@ var SagaPlayer = (function () {
     P.actors[npc.id].dir = OPPOSITE[w.dir];
     var mv = talkMove(npc.id), shop = isShopkeeper(npc) ? shopFor(npc) : null;
     if (shop) { var open = function () { shopMenu(shop, npc, 'buy'); }; if (mv) play(mv, open); else sayLocal(npc.id, ['Welcome! Have a look at what I have.'], open); return; }
+    if (npc.role === 'innkeeper') { if (mv) play(mv, function () { innFlow(npc, true); }); else innFlow(npc); return; }
     if (mv) { play(mv); return; }
-    if (npc.role === 'innkeeper') { innFlow(npc); return; }
     sayLocal(npc.id, [fallbackLine(npc)]);
   }
   function fallbackLine(npc) {
@@ -1290,15 +1290,17 @@ var SagaPlayer = (function () {
     openOverlay(win, { kind: 'ending', back: null });
     live('The end: ' + P.endInfo.name + '. ' + P.endInfo.lines.join(' '));
   }
-  function innFlow(npc) {
+  function innRest(thenSave) {
+    closeOverlay(); P.shell.vitals = {}; P.statusMemo = null;
+    FX.fadeFrom = 0; FX.fadeTo = 1; FX.fadeMs = 400; FX.fadeT = 0;
+    FX.after = function () { FX.fadeFrom = 1; FX.fadeTo = 0; FX.fadeMs = 500; FX.fadeT = 0; FX.after = null; if (thenSave) slotsMenu('save', null); else { toast('The party wakes rested. HP and MP are full.'); autosave(); } };
+  }
+  function innFlow(npc, skipGreeting) {
     var name = shortName(npc.name || 'Innkeeper');
-    begin({ kind: 'local', local: [{ kind: 'text', speaker: npc.id, lines: ['Welcome, travelers. A bed for the night, and your journey written in the ledger?'] }], done: function () {
+    begin({ kind: 'local', local: [{ kind: 'text', speaker: npc.id, lines: skipGreeting ? ['Will you stay the night?'] : ['Welcome, travelers. A bed for the night, and your journey written in the ledger?'] }], done: function () {
       var win = el('div', 'sg-win sg-win-right'), list = el('div', 'sg-list');
-      list.appendChild(item('Rest and save', '', function () {
-        closeOverlay();
-        FX.fadeFrom = 0; FX.fadeTo = 1; FX.fadeMs = 400; FX.fadeT = 0;
-        FX.after = function () { FX.fadeFrom = 1; FX.fadeTo = 0; FX.fadeMs = 500; FX.fadeT = 0; FX.after = null; slotsMenu('save', null); };
-      }));
+      list.appendChild(item('Rest', 'Restore HP and MP', function () { innRest(false); }));
+      list.appendChild(item('Rest and save', 'Restore HP and MP, then save', function () { innRest(true); }));
       list.appendChild(item('Not now', '', function () { closeOverlay(); }));
       win.appendChild(list);
       openOverlay(win, { kind: 'inn', back: function () { closeOverlay(); } });
