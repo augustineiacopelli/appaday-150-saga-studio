@@ -667,6 +667,9 @@ var SagaPlayer = (function () {
     ms.forEach(function (m) { add(find(m && m.name)); });
     return out.length ? out : null;
   }
+  // A state whose party is empty (an older save or autosave, or a Test Play start the Studio replayed) gets the starting party,
+  // so the roster never falls back to every character in the Rules list.
+  function seedParty(st) { if (st && (!Array.isArray(st.party) || !st.party.length)) { var sp = startParty(); if (sp) st.party = sp; } return st; }
   function freshStory() { var sp = startParty(); return ES.state.create(G.game.idx, sp ? { party: sp } : {}); }
   function chapterTier() { var e = epsFor(P.st.chapter); return e ? num(e.gearTier, 1) : 1; }
   function ownedMateria(chId) {
@@ -1117,6 +1120,7 @@ var SagaPlayer = (function () {
     if (save.game && save.game !== G.slug) return 'That save belongs to ' + (save.title || 'another game') + '.';
     var st;
     try { st = ES.save.fromSave(save.story, G.game.idx); } catch (e) { return 'The save could not be read: ' + e.message; }
+    seedParty(st);
     var sh = isObj(save.shell) ? save.shell : {}, base = freshShell();
     keys(base).forEach(function (k) { if (sh[k] === undefined) sh[k] = base[k]; });
     if (!worldRec(sh.map) || !mapData(sh.map)) { sh.map = base.map; sh.x = base.x; sh.y = base.y; }
@@ -2056,6 +2060,7 @@ var SagaPlayer = (function () {
     if (!isObj(t.story)) return 'The Studio sent no story state for this test.';
     var st;
     try { st = ES.save.fromSave(t.story, G.game.idx); } catch (e) { return 'The test state could not be read: ' + e.message; }
+    seedParty(st);
     var sh = freshShell(), at = placeFor(t);
     if (!at || !mapData(at.map) && at.map !== WD.owRec.id) return 'There is no place to stand for this test.';
     sh.map = at.map; sh.x = at.at[0]; sh.y = at.at[1]; sh.dir = at.dir || 'down';
