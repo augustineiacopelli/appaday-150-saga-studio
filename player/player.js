@@ -1554,11 +1554,15 @@ var SagaPlayer = (function () {
   function worldMapMenu() {
     var pn = panel('World map', mainMenu), om = WD.owRec ? mapData(WD.owRec.id) : null, T = G.T;
     if (!om) { pn.body.appendChild(el('p', 'sg-dim', 'There is no world map in this game.')); openOverlay(pn.win, { kind: 'menu', back: mainMenu }); return; }
-    var cv = makeCanvas(om.w * T, om.h * T), cx = cv.getContext('2d'), held = heldKeys();
-    cx.imageSmoothingEnabled = false;
-    try { ET.drawMap(cx, G.cache, om, { x: 0, y: 0, w: om.w * T, h: om.h * T }, 0); } catch (e) { cx.fillStyle = '#123'; cx.fillRect(0, 0, cv.width, cv.height); }
-    cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
-    function dot(tx, ty, col, r) { var x = tx * T + T / 2, y = ty * T + T / 2; cx.fillStyle = '#000'; cx.beginPath(); cx.arc(x, y, r + 2, 0, 6.2832); cx.fill(); cx.fillStyle = col; cx.beginPath(); cx.arc(x, y, r, 0, 6.2832); cx.fill(); }
+    var full = makeCanvas(om.w * T, om.h * T), fx0 = full.getContext('2d'), held = heldKeys();
+    fx0.imageSmoothingEnabled = false;
+    try { ET.drawMap(fx0, G.cache, om, { x: 0, y: 0, w: om.w * T, h: om.h * T }, 0); } catch (e) { fx0.fillStyle = '#123'; fx0.fillRect(0, 0, full.width, full.height); }
+    fx0.setTransform(1, 0, 0, 1, 0, 0); fx0.globalAlpha = 1; fx0.globalCompositeOperation = 'source-over';
+    var sc = Math.min(1, 640 / Math.max(full.width, full.height)), mid = full;
+    while (sc < 0.5 * (mid.width / full.width)) { var h2 = makeCanvas(Math.ceil(mid.width / 2), Math.ceil(mid.height / 2)), hx = h2.getContext('2d'); hx.imageSmoothingEnabled = true; hx.imageSmoothingQuality = 'high'; hx.drawImage(mid, 0, 0, h2.width, h2.height); mid = h2; }
+    var cv = makeCanvas(Math.round(full.width * sc), Math.round(full.height * sc)), cx = cv.getContext('2d'), K = sc;
+    cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high'; cx.drawImage(mid, 0, 0, cv.width, cv.height);
+    function dot(tx, ty, col, r) { var x = (tx * T + T / 2) * K, y = (ty * T + T / 2) * K; r *= K; cx.fillStyle = '#000'; cx.beginPath(); cx.arc(x, y, r + 2, 0, 6.2832); cx.fill(); cx.fillStyle = col; cx.beginPath(); cx.arc(x, y, r, 0, 6.2832); cx.fill(); }
     var names = [];
     (WD.owRec.sites || []).forEach(function (st) {
       if (!Array.isArray(st.entrance) || !siteOpen(st, held)) return;

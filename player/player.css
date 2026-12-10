@@ -250,5 +250,5 @@ body {
 .sg-head h3 { flex: 1 1 0; overflow: hidden; }
 .sg-px-t { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
-.sg-worldmap { display: block; max-width: 100%; max-height: 440px; width: auto; height: auto; object-fit: contain; margin: 0 auto; image-rendering: pixelated; image-rendering: crisp-edges; border: 2px solid var(--line, #556); box-sizing: border-box; }
+.sg-worldmap { display: block; max-width: 100%; max-height: 62vh; width: auto; height: auto; object-fit: contain; margin: 0 auto; image-rendering: auto; border: 2px solid var(--line, #556); box-sizing: border-box; }
 .sg-desc { min-height: 2.6em; margin: 6px 4px 0; }
