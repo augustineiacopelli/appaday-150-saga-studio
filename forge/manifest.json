@@ -51,8 +51,8 @@
    "path": "forge/146/ws-charter.js",
    "owner": "146",
    "from": "index.html WS:CHARTER fence",
-   "bytes": 65820,
-   "sha256": "411fd6dff8062dfb5155f6bb505fc0e18dda5f840f57606714890445178eb90b"
+   "bytes": 66244,
+   "sha256": "18e4c77ebfa1ee1fd7b93cd907c9d7db60c68ac76a38ed177d07a36b3e4ead28"
   },
   {
    "path": "forge/146/ws-charter.css",
@@ -65,8 +65,8 @@
    "path": "forge/146/ws-codex.js",
    "owner": "146",
    "from": "index.html WS:CODEX fence",
-   "bytes": 62492,
-   "sha256": "72f2020d843871a0bc4950e5e59a2686a15d1f4759cc302aa960f81758fe6261"
+   "bytes": 62898,
+   "sha256": "a6dd30a55d572fd57743922331ecb00afa2c66d092f8d417534441b4a46a5510"
   },
   {
    "path": "forge/146/ws-codex.css",
@@ -485,8 +485,8 @@
    "path": "forge/149/story-events.js",
    "owner": "149",
    "from": "src/story-events.js",
-   "bytes": 74253,
-   "sha256": "e49e635d2354c26a562b6a269dd67b08e8394959665e828d24044fe2b08345a6"
+   "bytes": 75913,
+   "sha256": "19f278a53b49ac4056287f493c4c02da12bcd774af75bd9090363b604282d203"
   },
   {
    "path": "forge/149/story-scenes.js",
@@ -681,8 +681,8 @@
    "path": "core/player-text.js",
    "owner": "derived",
    "from": "player/player.js and player/player.css as strings with their sha256, for Build game",
-   "bytes": 168610,
-   "sha256": "c16eec09c161d0a4c9ffc4a165818dc973cd6118e3f6ef98a5fb7a6ba5383b22"
+   "bytes": 169338,
+   "sha256": "3294e185a21e7cf6224d80c279dedb0d0ba3ca38c4f2df86c6b01733f20a0444"
   }
  ]
 }
