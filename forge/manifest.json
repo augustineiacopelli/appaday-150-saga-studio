@@ -478,8 +478,8 @@
    "path": "forge/149/story-dialogue.js",
    "owner": "149",
    "from": "src/story-dialogue.js",
-   "bytes": 48759,
-   "sha256": "4078fecc3d0c8c73a649d8e1368e220a757b6bff47d248862f8e5aed81780e0b"
+   "bytes": 52260,
+   "sha256": "a3a832a6287653664bcf67fc5bd8199cd0de2500dc8ad151abc793cf73cf9e97"
   },
   {
    "path": "forge/149/story-events.js",
