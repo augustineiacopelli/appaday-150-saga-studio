@@ -201,7 +201,7 @@ var SagaPlayer = (function () {
   var P = { st: null, shell: null, mode: 'boot', walker: null, actors: {}, faults: [], played: [] };
   function freshShell() {
     var s = WD.owRec && Array.isArray(WD.owRec.start) ? WD.owRec.start : [0, 0];
-    return { map: WD.owRec ? WD.owRec.id : null, x: s[0], y: s[1], dir: 'down', opened: {}, keys: {}, purse: { gil: 0, loot: {} }, exp: {}, gear: {}, vitals: {}, steps: 0, playMs: 0, safe: 6 };
+    return { map: WD.owRec ? WD.owRec.id : null, x: s[0], y: s[1], dir: 'down', opened: {}, keys: {}, purse: { gil: 0, loot: {} }, exp: {}, gear: {}, vitals: {}, steps: 0, playMs: 0, safe: 6, veh: { on: null, ship: null, airship: null } };
   }
 
   // ---------------------------------------------------------------- the walker (Day 147 WS:PLAYTEST createWalker)
@@ -237,12 +237,89 @@ var SagaPlayer = (function () {
   function featureAt(m, x, y, kind) { for (var i = 0; i < m.features.length; i++) { var f = m.features[i]; if (sameXY(f.at, x, y) && (!kind || f.kind === kind)) return f; } return null; }
   function exitAt(m, x, y) { for (var i = 0; i < m.exits.length; i++) if (sameXY(m.exits[i].at, x, y)) return m.exits[i]; return null; }
   function onShip(m, x, y) { return m.kind === 'overworld' && !!m.ow.sea[y * m.w + x]; }
+  // ---------------------------------------------------------------- vehicles
+  // P.shell.veh = {on: null | 'ship' | 'airship', ship: {x, y} | null, airship: {x, y} | null}. A vehicle the party holds the key
+  // to sits parked on the overworld where it was left. Walking into it boards it. The ship sails on water only and the party
+  // steps ashore onto the land it faces (A). The airship flies over anything except a gate that is still locked and lands on
+  // open ground (A). On foot the party never enters water, even while it holds the ship.
+  function vehOf() { var v = P.shell.veh; if (!isObj(v)) v = P.shell.veh = { on: null, ship: null, airship: null }; return v; }
+  function mounted() { var m = curMap(); return m && m.kind === 'overworld' ? vehOf().on : null; }
+  function parkedAt(x, y, kind) {
+    var v = vehOf(), ks = kind ? [kind] : ['ship', 'airship'];
+    for (var i = 0; i < ks.length; i++) { var q = v[ks[i]]; if (q && q.x === x && q.y === y) return ks[i]; }
+    return null;
+  }
+  function footOk(ow, i, held) { return !ow.sea[i] && EW.overworld.walkable(ow, i, held, false) && ow.st[i] !== EW.overworld.ST.DOOR; }
+  function shipOk(ow, i, held) { return !!ow.sea[i] && EW.overworld.walkable(ow, i, held, true); }
+  function airOk(ow, i, held) { return ow.st[i] !== EW.overworld.ST.WALL && (ow.gateAt[i] < 0 || EW.overworld.walkable(ow, i, held, true)); }
+  function vehicleSpriteRec(kind) {
+    var all = artList('spr_');
+    for (var i = 0; i < all.length; i++) { var sp = all[i]; if (sp.subject && sp.subject.kind === 'role' && sp.subject.ref === 'vehicle:' + kind) return sp; }
+    return null;
+  }
+  // Where a vehicle the party has just earned first appears: the nearest fitting cell to where the party is.
+  function placeVehicle(kind, origin) {
+    var m = WD.maps[WD.owRec.id] || mapData(WD.owRec.id), ow = m.ow, held = heldKeys(), W = m.w, H = m.h, v = vehOf();
+    var seen = new Uint8Array(W * H), q = [origin[1] * W + origin[0]], qi = 0;
+    seen[q[0]] = 1;
+    while (qi < q.length) {
+      var i = q[qi++], x = i % W, y = (i - x) / W;
+      var other = kind === 'ship' ? v.airship : v.ship;
+      if (!(other && other.x === x && other.y === y)) {
+        if (kind === 'ship' && ow.sea[i] && ow.gateAt[i] < 0) {
+          var land = [[1, 0], [-1, 0], [0, 1], [0, -1]].some(function (d) { var nx = x + d[0], ny = y + d[1]; return nx >= 0 && ny >= 0 && nx < W && ny < H && footOk(ow, ny * W + nx, held) && !WD.siteAt[ny * W + nx]; });
+          if (land) return { x: x, y: y };
+        }
+        if (kind === 'airship' && i !== origin[1] * W + origin[0] && footOk(ow, i, held) && ow.gateAt[i] < 0 && !WD.siteAt[i]) return { x: x, y: y };
+      }
+      [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(function (d) { var nx = x + d[0], ny = y + d[1]; if (nx < 0 || ny < 0 || nx >= W || ny >= H) return; var j = ny * W + nx; if (!seen[j]) { seen[j] = 1; q.push(j); } });
+    }
+    return null;
+  }
+  function ensureVehicles() {
+    if (!P.shell || !WD.owRec) return;
+    var held = heldKeys(), v = vehOf(), m = curMap(), origin = null;
+    ['ship', 'airship'].forEach(function (k) {
+      if (!held['vehicle:' + k] || v[k] || v.on === k) return;
+      if (!origin) {
+        if (m && m.kind === 'overworld') origin = [P.shell.x, P.shell.y];
+        else { var se = siteEnterOf(P.shell.map); origin = se && Array.isArray(se.entrance) ? se.entrance.slice() : (WD.owRec.start || [0, 0]).slice(); }
+      }
+      var at = placeVehicle(k, origin);
+      if (at) v[k] = at;
+    });
+  }
+  function board(kind) {
+    var v = vehOf(); v[kind] = null; v.on = kind; P.statusMemo = null;
+    sfx('ui', 'confirm'); toast(kind === 'ship' ? 'You board the ship. Press A facing the shore to step off.' : 'You board the airship. Press A over open ground to land.');
+  }
+  function stepInto(x, y) { var w = P.walker; w.moving = { from: [w.x, w.y], t: 0 }; w.x = x; w.y = y; w.blocked = null; }
+  // A on the overworld: step off the ship, land the airship, or board a vehicle standing ahead or underfoot. True when it acted.
+  function vehicleInteract() {
+    var m = curMap(), w = P.walker, v = vehOf(), held = heldKeys(), ow = m.ow, f = facing(), W = m.w;
+    var inb = f[0] >= 0 && f[1] >= 0 && f[0] < m.w && f[1] < m.h, fi = f[1] * W + f[0], here = w.y * W + w.x;
+    if (v.on === 'ship') {
+      if (inb && footOk(ow, fi, held) && !parkedAt(f[0], f[1])) { v.ship = { x: w.x, y: w.y }; v.on = null; toast('You step ashore.'); sfx('ui', 'confirm'); stepInto(f[0], f[1]); return true; }
+      toast('The ship can only land on open shore.'); sfx('ui', 'error'); return true;
+    }
+    if (v.on === 'airship') {
+      if (footOk(ow, here, held) && ow.gateAt[here] < 0 && !WD.siteAt[here]) { v.airship = { x: w.x, y: w.y }; v.on = null; toast('The airship is moored here.'); sfx('ui', 'confirm'); return true; }
+      toast('There is no place to land here.'); sfx('ui', 'error'); return true;
+    }
+    if (parkedAt(w.x, w.y, 'airship')) { board('airship'); return true; }
+    var pk = inb ? parkedAt(f[0], f[1]) : null;
+    if (pk) { stepInto(f[0], f[1]); return true; }
+    return false;
+  }
   function passable(m, x, y, held) {
     if (x < 0 || y < 0 || x >= m.w || y >= m.h) return false;
     if (m.kind === 'overworld') {
-      var i = y * m.w + x;
+      var i = y * m.w + x, vo = vehOf().on;
       if (m.ow.st[i] === EW.overworld.ST.DOOR) return false;
-      return EW.overworld.walkable(m.ow, i, held, !!held['vehicle:ship']);
+      if (vo === 'airship') return airOk(m.ow, i, held);
+      if (vo === 'ship') return shipOk(m.ow, i, held);
+      if (parkedAt(x, y, 'ship')) return true;
+      return footOk(m.ow, i, held);
     }
     if (!(ET.flagsAt(G.b.art, m, x, y) & ET.FLAGS.passable)) return false;
     var lock = featureAt(m, x, y, 'lock');
@@ -253,7 +330,7 @@ var SagaPlayer = (function () {
   // A move into a site entrance or an exit tile is a transfer, whether or not the tile itself can be stood on.
   function transferFor(m, x, y, held, quiet) {
     if (m.kind === 'overworld') {
-      if (x < 0 || y < 0 || x >= m.w || y >= m.h) return null;
+      if (x < 0 || y < 0 || x >= m.w || y >= m.h || vehOf().on) return null;
       var site = WD.siteAt[y * m.w + x];
       if (!site || !site.enter) return null;
       if (!siteOpen(site, held)) return quiet ? null : { refused: 'The way into ' + nameOf(site.site) + ' is barred for now.' };
@@ -276,13 +353,15 @@ var SagaPlayer = (function () {
       bump: function (w, x, y) { bumpInto(x, y); },
       arrive: function (w) { arrived(w); }
     });
+    ensureVehicles();
   }
   function syncShell() { if (P.walker) { P.shell.x = P.walker.x; P.shell.y = P.walker.y; P.shell.dir = P.walker.dir; } }
   function transfer(t, o) {
     o = o || {};
     var m = mapData(t.map);
     if (!m) { toast('That way leads nowhere.'); return false; }
-    var from = P.shell.map;
+    var from = P.shell.map, v0 = P.shell.veh, cm0 = WD.maps[from];
+    if (v0 && v0.on && cm0 && cm0.kind === 'overworld' && m.kind !== 'overworld') { v0[v0.on] = { x: P.shell.x, y: P.shell.y }; v0.on = null; }
     P.shell.map = t.map; P.shell.x = t.at[0]; P.shell.y = t.at[1]; P.shell.dir = t.dir || P.shell.dir;
     makeWalker();
     P.actors = {};
@@ -319,6 +398,7 @@ var SagaPlayer = (function () {
     walkHeal();
     if (P.shell.safe > 0) P.shell.safe--;
     var m = curMap();
+    if (m.kind === 'overworld') { var pk = parkedAt(w.x, w.y); if (pk && !vehOf().on) board(pk); }
     if (w.steps % 2 === 0) sfx('sfx', 'step');
     var mv = stepMoveAt(m.id, w.x, w.y);
     if (mv) { play(mv); return; }
@@ -339,6 +419,7 @@ var SagaPlayer = (function () {
     if (P.mode !== 'field' || !P.walker || P.walker.moving) return;
     var m = curMap(), f = facing(), mv = stepMoveAt(m.id, f[0], f[1]) || stepMoveAt(m.id, P.walker.x, P.walker.y);
     if (mv) { play(mv); return; }
+    if (m.kind === 'overworld' && vehicleInteract()) return;
     var npc = npcAt(m, f[0], f[1]);
     if (npc) { talkTo(npc); return; }
     var ch = m.kind !== 'overworld' && featureAt(m, f[0], f[1], 'chest');
@@ -433,6 +514,7 @@ var SagaPlayer = (function () {
   // ones a walk, a transfer, or a loaded save brings the player to.
   function afterQuiet(noAuto) {
     if (P.mode !== 'field' || !P.st || P.st.ending) return;
+    if (curMap() && curMap().kind === 'overworld') ensureVehicles();
     var m = curMap(), list = movesNow(), mv = null;
     if (P.enterPending === m.id) { P.enterPending = null; mv = list.filter(function (x) { return x.by === 'mapEnter' && x.map === m.id; })[0] || null; }
     if (!mv && !noAuto) {
@@ -1109,7 +1191,7 @@ var SagaPlayer = (function () {
     return !!(ET.flagsAt(G.b.art, m, x, y) & ET.FLAGS.encounter);
   }
   function rollEncounter(m, x, y) {
-    if (!SET.encounters || P.shell.safe > 0 || P.botNoEncounters) return false;
+    if (!SET.encounters || P.shell.safe > 0 || P.botNoEncounters || mounted() === 'airship') return false;
     if (m.kind === 'town' || !encounterCell(m, x, y)) return false;
     var z = zoneHere(m, x, y);
     if (!z || !z.rate || !z.troops || !z.troops.length) return false;
@@ -1639,6 +1721,9 @@ var SagaPlayer = (function () {
     (WD.owRec.sites || []).filter(function (s) { return s.role !== 'boss' && siteOpen(s, held) && Array.isArray(s.front); }).forEach(function (s) {
       list.appendChild(item(nameOf(s.site), chapterName(s.chapter), function () {
         closeOverlay(); P.mode = 'field';
+        var v = vehOf(), cm = curMap();
+        if (v.on === 'ship' && cm.kind === 'overworld') v.ship = { x: P.shell.x, y: P.shell.y };
+        v.on = 'airship'; v.airship = null;
         transfer({ map: WD.owRec.id, at: s.front.slice(), dir: 'down' }, { noStory: false });
         P.enterPending = null;
       }));
@@ -1960,11 +2045,35 @@ var SagaPlayer = (function () {
     var cx = Wpx <= G.W ? (Wpx - G.W) / 2 : clamp(px - G.W / 2, 0, Wpx - G.W), cy = Hpx <= G.H ? (Hpx - G.H) / 2 : clamp(py - G.H / 2, 0, Hpx - G.H);
     return { x: Math.round(cx), y: Math.round(cy), w: G.W, h: G.H };
   }
-  function drawShip(ctx, x, y) {
-    var u = G.u;
-    ctx.fillStyle = '#5a3a22'; ctx.fillRect(x - 7 * u, y - 4 * u, 14 * u, 4 * u);
-    ctx.fillStyle = '#7a5232'; ctx.fillRect(x - 6 * u, y - 6 * u, 12 * u, 2 * u);
-    ctx.fillStyle = '#e8e2d0'; ctx.fillRect(x - 1 * u, y - 16 * u, 2 * u, 10 * u); ctx.fillRect(x + 1 * u, y - 15 * u, 5 * u, 6 * u);
+  // A vehicle at the foot point (x, y) of its cell. Day 147 art wins when the Art stage has a sprite for the role vehicle:ship or
+  // vehicle:airship; otherwise a small pixel drawing stands in. flying lifts the airship off its shadow.
+  function drawVehicle(ctx, kind, x, y, o) {
+    o = o || {};
+    var rec = vehicleSpriteRec(kind), u = G.u, bob = Math.round(Math.sin(now() / 420) * u);
+    if (rec) { try { ER.draw.sprite(ctx, G.cache, rec.id, null, 0, x, y - (kind === 'airship' && o.flying ? 6 * u : 0), { dir: o.dir || 'down', pose: 'stand' }); return; } catch (e) { /* fall through to the drawing */ } }
+    function r(c, dx, dy, w, h) { ctx.fillStyle = c; ctx.fillRect(x + dx * u, y + dy * u, w * u, h * u); }
+    if (kind === 'ship') {
+      y += bob;
+      r('rgba(10,30,60,0.35)', -8, -1, 16, 2);
+      r('#3b2314', -8, -5, 16, 4); r('#3b2314', -6, -1, 12, 1);
+      r('#7a4b28', -7, -7, 14, 2); r('#a56a38', -7, -7, 14, 1);
+      r('#2a170c', -9, -8, 2, 3); r('#2a170c', 7, -8, 2, 3);
+      r('#4a3020', -1, -19, 2, 12);
+      r('#f1ebd8', 1, -18, 7, 8); r('#d9d1b8', 1, -12, 7, 2);
+      r('#f1ebd8', -7, -15, 6, 6);
+      r('#d94a3a', -1, -21, 5, 2);
+      return;
+    }
+    var lift = o.flying ? 6 * u : 0;
+    if (o.flying) { ctx.fillStyle = 'rgba(0,0,0,0.28)'; ctx.beginPath(); ctx.ellipse(x, y - 1 * u, 9 * u, 3 * u, 0, 0, 6.2832); ctx.fill(); }
+    y -= lift + (o.flying ? bob : 0);
+    r('#c9453a', -9, -21, 18, 3); r('#e8d9b0', -10, -18, 20, 4); r('#c9453a', -10, -14, 20, 3); r('#e8d9b0', -8, -11, 16, 2);
+    r('#a8352c', -6, -23, 12, 2);
+    r('#3b2314', -6, -9, 1, 3); r('#3b2314', 5, -9, 1, 3);
+    r('#6b4528', -6, -6, 12, 5); r('#8a5a34', -6, -6, 12, 1); r('#2a170c', -6, -2, 12, 1);
+    r('#9aa4b0', 6, -5, 3, 1);
+    var blade = Math.floor(now() / 90) % 2 === 0;
+    r('#cfd6df', 9, blade ? -7 : -3, 1, 4);
   }
   function drawField(ctx, t) {
     var m = curMap(), T = G.T;
@@ -1978,11 +2087,17 @@ var SagaPlayer = (function () {
       if (at[0] * T + T < cam.x || at[0] * T > cam.x + G.W + T || at[1] * T + T < cam.y || at[1] * T > cam.y + G.H + T * 2) return;
       sprites.push({ y: at[1], draw: function () { var x = at[0] * T + T / 2 - cam.x, y = at[1] * T + T - 1 - cam.y; if (n.sprite && artRec(n.sprite)) { try { ER.draw.sprite(ctx, G.cache, n.sprite, null, t, x, y, { dir: a.dir || n.facing || 'down', pose: 'stand' }); return; } catch (e) { /* marker below */ } } ctx.fillStyle = '#d8c070'; ctx.fillRect(x - 3, y - 10, 6, 10); } });
     });
-    var w = P.walker, spr = leaderSprite();
+    var w = P.walker, spr = leaderSprite(), vo = m.kind === 'overworld' ? vehOf().on : null;
+    if (m.kind === 'overworld') ['ship', 'airship'].forEach(function (k) {
+      var q = vehOf()[k]; if (!q) return;
+      if (q.x * T + T < cam.x || q.x * T > cam.x + G.W + T || q.y * T + T < cam.y || q.y * T > cam.y + G.H + T * 2) return;
+      sprites.push({ y: q.y + (k === 'airship' ? 0.005 : 0.002), draw: function () { drawVehicle(ctx, k, q.x * T + T / 2 - cam.x, q.y * T + T - 1 - cam.y, { flying: false }); } });
+    });
     if (w) sprites.push({ y: w.fy + 0.01, draw: function () {
-      var x = Math.round(w.fx * T + T / 2 - cam.x), y = Math.round(w.fy * T + T - 1 - cam.y), sea = onShip(m, Math.round(w.fx), Math.round(w.fy));
-      if (sea) drawShip(ctx, x, y);
-      if (spr) { try { ER.draw.sprite(ctx, G.cache, spr.id, w.moving || held() ? SPR.walk : null, w.walkT, x, sea ? y - 4 * G.u : y, { dir: w.dir, pose: 'stand' }); return; } catch (e) { /* marker below */ } }
+      var x = Math.round(w.fx * T + T / 2 - cam.x), y = Math.round(w.fy * T + T - 1 - cam.y);
+      if (vo === 'airship') { drawVehicle(ctx, 'airship', x, y, { flying: true, dir: w.dir }); return; }
+      if (vo === 'ship') drawVehicle(ctx, 'ship', x, y, { dir: w.dir });
+      if (spr) { try { ER.draw.sprite(ctx, G.cache, spr.id, w.moving || held() ? SPR.walk : null, w.walkT, x, vo === 'ship' ? y - 4 * G.u : y, { dir: w.dir, pose: 'stand' }); return; } catch (e) { /* marker below */ } }
       ctx.fillStyle = '#f0f0f0'; ctx.fillRect(x - 4, y - 12, 8, 12);
     } });
     sprites.sort(function (a, b) { return a.y - b.y; }).forEach(function (s) { s.draw(); });
@@ -2391,6 +2506,8 @@ var SagaPlayer = (function () {
       readSlot: readSlot,
       restore: function (s) { return restore(s); },
       snapshot: function () { return snapshot(); },
+      vehicle: function () { return JSON.parse(JSON.stringify(vehOf())); },
+      ow: function () { var m = WD.maps[WD.owRec.id] || mapData(WD.owRec.id); return { w: m.w, h: m.h, sea: m.ow.sea, gateAt: m.ow.gateAt, st: m.ow.st, ground: m.ow.ground }; },
       newGame: function () { newGame(); },
       title: function () { title(); },
       party: function () { return partyMembers(); },
