@@ -100,6 +100,8 @@
         fd('note', 'Note', 'text', { required: true, max: 200 })
       ] }),
       fd('bStoryline', 'B storyline', 'longtext', { help: 'The personal subplot that runs under the main story.' }),
+      fd('joinsChapter', 'Joins in chapter', 'ref', { refPrefix: 'chp_', help: 'The chapter where this character can be recruited. The Story stage writes a meeting in that chapter\'s start town. Leave empty for a character who starts in the party or is never recruited.' }),
+      fd('joinLine', 'Joining line', 'longtext', { help: 'What the character says when they join. Empty uses a plain default.' }),
       fd('move', 'Move', 'int', { min: 1, max: 12, help: 'Optional tactics seam: tiles per turn.' })
     ] });
 

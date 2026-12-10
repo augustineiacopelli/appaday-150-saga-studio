@@ -735,12 +735,12 @@ var SagaPlayer = (function () {
   }
   function roster() { return rosterAll().slice(0, PARTY_MAX); }
   // Who starts a new game: the Charter's protagonist first, then the Charter's starting party members, each matched to a
-  // Rules character by name. Anyone else joins through story events. Null (the old default) when nothing matches.
+  // Rules character by name, leaving out anyone whose Rules record sets Joins in chapter. Anyone else joins through story events. Null (the old default) when nothing matches.
   function startParty() {
     var sec = (G.b.charter && G.b.charter.sections) || {}, chars = rulesList('chr_'), out = [];
     function norm(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
     function find(name) { var n = norm(name); if (!n) return null; for (var i = 0; i < chars.length; i++) if (norm(chars[i].name) === n) return chars[i]; return null; }
-    function add(c) { if (c && out.indexOf(c.id) < 0) out.push(c.id); }
+    function add(c) { if (c && !c.joinsChapter && out.indexOf(c.id) < 0) out.push(c.id); } // a character with "Joins in chapter" is recruited in play, never at the start
     var pr = norm(sec.protagonist && sec.protagonist.protagonist);
     if (pr) chars.some(function (c) { var n = norm(c.name); if (n && (pr === n || pr.indexOf(n + ' ') === 0)) { add(c); return true; } return false; });
     var ms = sec.party && Array.isArray(sec.party.members) ? sec.party.members : [];
@@ -1290,7 +1290,15 @@ var SagaPlayer = (function () {
     openOverlay(win, { kind: 'ending', back: null });
     live('The end: ' + P.endInfo.name + '. ' + P.endInfo.lines.join(' '));
   }
+  function innPrice() {
+    var b = ((G.b.charter.ruleset || {}).battle) || {}, ci = G.chIdx[P.st.chapter] || 0;
+    var base = b.innCost == null ? 10 : Math.max(0, Math.floor(num(b.innCost, 10))), ramp = b.innRamp == null ? 8 : Math.max(0, Math.floor(num(b.innRamp, 8)));
+    return base + ramp * ci;
+  }
   function innRest(thenSave) {
+    var cost = innPrice();
+    if (totalGil() < cost) { closeOverlay(); toast('Not enough gil. A night costs ' + cost + '.'); return; }
+    spendGil(cost);
     closeOverlay(); P.shell.vitals = {}; P.statusMemo = null;
     FX.fadeFrom = 0; FX.fadeTo = 1; FX.fadeMs = 400; FX.fadeT = 0;
     FX.after = function () { FX.fadeFrom = 1; FX.fadeTo = 0; FX.fadeMs = 500; FX.fadeT = 0; FX.after = null; if (thenSave) slotsMenu('save', null); else { toast('The party wakes rested. HP and MP are full.'); autosave(); } };
@@ -1299,8 +1307,8 @@ var SagaPlayer = (function () {
     var name = shortName(npc.name || 'Innkeeper');
     begin({ kind: 'local', local: [{ kind: 'text', speaker: npc.id, lines: skipGreeting ? ['Will you stay the night?'] : ['Welcome, travelers. A bed for the night, and your journey written in the ledger?'] }], done: function () {
       var win = el('div', 'sg-win sg-win-right'), list = el('div', 'sg-list');
-      list.appendChild(item('Rest', 'Restore HP and MP', function () { innRest(false); }));
-      list.appendChild(item('Rest and save', 'Restore HP and MP, then save', function () { innRest(true); }));
+      list.appendChild(item('Rest', 'Restore HP and MP, ' + (innPrice() ? innPrice() + ' gil' : 'free'), function () { innRest(false); }));
+      list.appendChild(item('Rest and save', 'Restore HP and MP, then save, ' + (innPrice() ? innPrice() + ' gil' : 'free'), function () { innRest(true); }));
       list.appendChild(item('Not now', '', function () { closeOverlay(); }));
       win.appendChild(list);
       openOverlay(win, { kind: 'inn', back: function () { closeOverlay(); } });

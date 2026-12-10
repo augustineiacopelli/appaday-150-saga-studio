@@ -104,7 +104,9 @@
         fd('recovery', 'Recovery', 'enum', { values: ['battle', 'items', 'walk'], help: 'How the party recovers HP and MP. battle: full refill after every battle. items: only magic and items heal. walk: slow recovery while walking, plus magic and items.' }),
         fd('walkSteps', 'Walking recovery', 'int', { min: 1, max: 500, help: 'Walk mode only: steps for the party to recover 1 percent of its HP and MP.' }),
         fd('leveling', 'Leveling', 'enum', { values: ['exp', 'chapter'], help: 'How characters gain levels. exp: every character earns experience from battles and levels on the experience curve, so grinding pays (the default). chapter: levels simply follow each chapter\'s target level.' }),
-        fd('levelFloor', 'Level floor', 'int', { min: 0, max: 50, help: 'Exp mode only: a character never falls more than this many levels below the chapter\'s target level, so a player who skips grinding is not stranded. Empty means 5. 0 means no floor.' })
+        fd('levelFloor', 'Level floor', 'int', { min: 0, max: 50, help: 'Exp mode only: a character never falls more than this many levels below the chapter\'s target level, so a player who skips grinding is not stranded. Empty means 5. 0 means no floor.' }),
+        fd('innCost', 'Inn price', 'int', { min: 0, max: 100000, help: 'Gil an inn charges for one night in the first chapter. Empty means 10. 0 makes every inn free.' }),
+        fd('innRamp', 'Inn price rise per chapter', 'int', { min: 0, max: 100000, help: 'Gil added to the inn price for each chapter after the first, so a night costs Inn price + this x (chapter number - 1). Empty means 8. 0 keeps the price flat.' })
       ] }),
       fd('savePolicy', 'Save policy', 'object', { required: true, of: [
         fd('slots', 'Slots', 'int', { required: true, min: 1, max: 16 }),
