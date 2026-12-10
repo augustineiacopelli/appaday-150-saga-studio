@@ -343,6 +343,11 @@ var SagaPlayer = (function () {
     if (npc) { talkTo(npc); return; }
     var ch = m.kind !== 'overworld' && featureAt(m, f[0], f[1], 'chest');
     if (ch) { openChest(m, ch); return; }
+    // A counter or table between the hero and a person: when the cell ahead is a solid, empty cell indoors, reach one more.
+    if (m.kind !== 'overworld' && !passable(m, f[0], f[1], heldKeys())) {
+      var d = DIRS[P.walker.dir], far = npcAt(m, f[0] + d[0], f[1] + d[1]);
+      if (far) talkTo(far);
+    }
   }
   function talkTo(npc) {
     var w = P.walker;
@@ -642,12 +647,27 @@ var SagaPlayer = (function () {
     if (prog === 'materia') placeMateria(members, ownedMateria(chId));
     return members;
   }
-  // The roster: the story's party (state.party) when it names anyone, else the first four characters in ID order, the
-  // same default Day 146's expected party uses.
-  function roster() {
+  // The full party list in order: the story's party (state.party) when it names anyone, else the first four characters in
+  // ID order, the same default Day 146's expected party uses. The first PARTY_MAX fight; any beyond them wait in reserve.
+  function rosterAll() {
     var ids = P.st && P.st.party && P.st.party.length ? P.st.party.slice() : rulesList('chr_').map(function (c) { return c.id; });
-    return ids.filter(function (id) { return !!rulesRec(id); }).slice(0, PARTY_MAX);
+    return ids.filter(function (id) { return !!rulesRec(id); });
   }
+  function roster() { return rosterAll().slice(0, PARTY_MAX); }
+  // Who starts a new game: the Charter's protagonist first, then the Charter's starting party members, each matched to a
+  // Rules character by name. Anyone else joins through story events. Null (the old default) when nothing matches.
+  function startParty() {
+    var sec = (G.b.charter && G.b.charter.sections) || {}, chars = rulesList('chr_'), out = [];
+    function norm(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+    function find(name) { var n = norm(name); if (!n) return null; for (var i = 0; i < chars.length; i++) if (norm(chars[i].name) === n) return chars[i]; return null; }
+    function add(c) { if (c && out.indexOf(c.id) < 0) out.push(c.id); }
+    var pr = norm(sec.protagonist && sec.protagonist.protagonist);
+    if (pr) chars.some(function (c) { var n = norm(c.name); if (n && (pr === n || pr.indexOf(n + ' ') === 0)) { add(c); return true; } return false; });
+    var ms = sec.party && Array.isArray(sec.party.members) ? sec.party.members : [];
+    ms.forEach(function (m) { add(find(m && m.name)); });
+    return out.length ? out : null;
+  }
+  function freshStory() { var sp = startParty(); return ES.state.create(G.game.idx, sp ? { party: sp } : {}); }
   function chapterTier() { var e = epsFor(P.st.chapter); return e ? num(e.gearTier, 1) : 1; }
   function ownedMateria(chId) {
     var at = G.chIdx[chId] != null ? G.chIdx[chId] : 0, seen = {}, out = [];
@@ -1153,7 +1173,7 @@ var SagaPlayer = (function () {
   }
   function newGame() {
     closeOverlay();
-    P.st = ES.state.create(G.game.idx, {});
+    P.st = freshStory();
     P.shell = freshShell();
     P.actors = {}; P.statusMemo = null; P.storyMusic = null; P.faults = []; P.played = []; P.lastAuto = null;
     makeWalker();
@@ -1229,11 +1249,33 @@ var SagaPlayer = (function () {
     mainMenu();
   }
   function closeMenu() { closeOverlay(); if (P.mode === 'menu') P.mode = 'field'; }
+  // Party: who fights (the first four) and who waits in reserve. Tap one member, then another, to swap their places.
+  function partyMenu(pick) {
+    var pn = panel('Party', mainMenu), all = rosterAll(), hint = pick != null && all[pick] ? 'Swap ' + nameOf(all[pick]) + ' with:' : 'Tap a member, then another to swap places.';
+    pn.body.appendChild(el('p', 'sg-dim', esc(hint)));
+    all.forEach(function (id, i) {
+      var fights = i < PARTY_MAX, sel = pick === i, chip = fights ? 'Fights' : 'Reserve';
+      var b = item((sel ? '> ' : '') + nameOf(id), chip, function () {
+        if (pick == null) { partyMenu(i); return; }
+        if (pick !== i) {
+          var list = all.slice(), t = list[pick]; list[pick] = list[i]; list[i] = t;
+          P.st.party = list; P.statusMemo = null;
+          if (P.shell && P.shell.vitals && recoveryMode() === 'battle') P.shell.vitals = {};
+          toast('Party changed.'); autosave();
+        }
+        partyMenu(null);
+      });
+      pn.body.appendChild(b);
+    });
+    if (all.length <= PARTY_MAX) pn.body.appendChild(el('p', 'sg-note', 'Everyone is fighting. Others who join the party will wait in reserve here.'));
+    openOverlay(pn.win, { kind: 'menu', back: mainMenu });
+  }
   function mainMenu() {
     var held = heldKeys(), win = el('div', 'sg-win sg-win-center'), list = el('div', 'sg-list sg-scroll');
     var gil = num(P.st.gil, 0) + num(P.shell.purse.gil, 0);
     win.appendChild(el('p', 'sg-dim', esc(chapterName(P.st.chapter)) + ', ' + esc(placeName(curMap())) + '<br>' + gil + ' gil, ' + fmtTime(P.shell.playMs)));
     list.appendChild(item('Status', '', function () { statusMenu(); }));
+    list.appendChild(item('Party', rosterAll().length > PARTY_MAX ? 'Swap reserve' : '', function () { partyMenu(null); }));
     list.appendChild(item('Equip and Materia', '', function () { equipMenu(0); }));
     list.appendChild(item('Items', '', function () { itemsMenu(); }));
     if (recoveryMode() !== 'battle') list.appendChild(item('Magic', '', function () { magicMenu(); }));
@@ -2053,7 +2095,7 @@ var SagaPlayer = (function () {
         setupCanvas();
         buildWorld();
         P.shell = freshShell();
-        P.st = ES.state.create(G.game.idx, {});
+        P.st = freshStory();
         makeWalker();
         unveil();
         G.test = null;
