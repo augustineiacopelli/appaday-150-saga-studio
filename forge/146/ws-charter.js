@@ -139,6 +139,11 @@
     chapter: { name: 'Chapter', prefix: 'chp_', label: 'Chapter', dependsOn: ['charter.sections.chapters'], fields: [
       fd('continentLabel', 'Continent label', 'text', { required: true, max: 60, help: 'Where this chapter takes place, for example "Northern Reach".' }),
       fd('summary', 'Summary', 'longtext', { required: true }),
+      fd('townName', 'Start town name', 'text', { max: 60, help: 'The name of the village this chapter starts in, for example "Hopsworth". Empty keeps the plain label.' }),
+      fd('secondTownName', 'Second town name', 'text', { max: 60, help: 'The name of a second town in this chapter, where the world has one. Empty keeps the plain label.' }),
+      fd('caveName', 'Cave name', 'text', { max: 60, help: 'The name of this chapter\'s optional cave. Empty keeps the plain label.' }),
+      fd('keyDungeonName', 'Key dungeon name', 'text', { max: 60, help: 'The name of the dungeon that holds this chapter\'s seal. Empty keeps the plain label.' }),
+      fd('bossDungeonName', 'Boss dungeon name', 'text', { max: 60, help: 'The name of the dungeon or castle where this chapter\'s boss waits. Empty keeps the plain label.' }),
       fd('targetMinutes', 'Target minutes', 'int', { required: true, min: 1, max: 600, help: 'How long an average player should take.' })
     ] }
   };
