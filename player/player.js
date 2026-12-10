@@ -355,8 +355,8 @@ var SagaPlayer = (function () {
     P.actors[npc.id].dir = OPPOSITE[w.dir];
     var mv = talkMove(npc.id), shop = isShopkeeper(npc) ? shopFor(npc) : null;
     if (shop) { var open = function () { shopMenu(shop, npc, 'buy'); }; if (mv) play(mv, open); else sayLocal(npc.id, ['Welcome! Have a look at what I have.'], open); return; }
+    if (npc.role === 'innkeeper') { if (mv) play(mv, function () { innFlow(npc, true); }); else innFlow(npc); return; }
     if (mv) { play(mv); return; }
-    if (npc.role === 'innkeeper') { innFlow(npc); return; }
     sayLocal(npc.id, [fallbackLine(npc)]);
   }
   function fallbackLine(npc) {
@@ -661,10 +661,14 @@ var SagaPlayer = (function () {
   }
   // A save or Test Play start that carries no experience begins everyone at the chapter's target level.
   function seedExp(chId) { var at = expAt(targetLevelOf(chId)); P.shell.exp = {}; roster().concat(rosterAll()).forEach(function (id) { P.shell.exp[id] = at; }); }
-  function toNextText(chr) {
+  // The Status screen's experience bar: total experience over the amount that reaches the next level. The bar fills with
+  // the progress between this level's threshold and the next one. Empty in chapter mode, where there is nothing to earn.
+  function expBarHtml(chr, level) {
     if (levelingMode() === 'chapter') return '';
-    var x = expOf(chr, P.st.chapter), L = levelOf(chr, P.st.chapter);
-    return L >= 99 ? 'EXP ' + x : 'EXP ' + x + ', next level in ' + Math.max(0, expAt(L + 1) - x);
+    var x = expOf(chr, P.st.chapter), L = clamp(level, 1, 99);
+    if (L >= 99) return '<div>EXP ' + x + ' / max</div>' + bar(1, 1, 'exp');
+    var lo = expAt(L), hi = expAt(L + 1);
+    return '<div>EXP ' + x + ' / ' + hi + '</div>' + bar(Math.max(0, x - lo), hi - lo, 'exp');
   }
   // Stats of one member at a given level, read back from ENGINE_BATTLE the way the Status screen does.
   function statsAtLevel(chr, level) {
@@ -1286,15 +1290,17 @@ var SagaPlayer = (function () {
     openOverlay(win, { kind: 'ending', back: null });
     live('The end: ' + P.endInfo.name + '. ' + P.endInfo.lines.join(' '));
   }
-  function innFlow(npc) {
+  function innRest(thenSave) {
+    closeOverlay(); P.shell.vitals = {}; P.statusMemo = null;
+    FX.fadeFrom = 0; FX.fadeTo = 1; FX.fadeMs = 400; FX.fadeT = 0;
+    FX.after = function () { FX.fadeFrom = 1; FX.fadeTo = 0; FX.fadeMs = 500; FX.fadeT = 0; FX.after = null; if (thenSave) slotsMenu('save', null); else { toast('The party wakes rested. HP and MP are full.'); autosave(); } };
+  }
+  function innFlow(npc, skipGreeting) {
     var name = shortName(npc.name || 'Innkeeper');
-    begin({ kind: 'local', local: [{ kind: 'text', speaker: npc.id, lines: ['Welcome, travelers. A bed for the night, and your journey written in the ledger?'] }], done: function () {
+    begin({ kind: 'local', local: [{ kind: 'text', speaker: npc.id, lines: skipGreeting ? ['Will you stay the night?'] : ['Welcome, travelers. A bed for the night, and your journey written in the ledger?'] }], done: function () {
       var win = el('div', 'sg-win sg-win-right'), list = el('div', 'sg-list');
-      list.appendChild(item('Rest and save', '', function () {
-        closeOverlay();
-        FX.fadeFrom = 0; FX.fadeTo = 1; FX.fadeMs = 400; FX.fadeT = 0;
-        FX.after = function () { FX.fadeFrom = 1; FX.fadeTo = 0; FX.fadeMs = 500; FX.fadeT = 0; FX.after = null; slotsMenu('save', null); };
-      }));
+      list.appendChild(item('Rest', 'Restore HP and MP', function () { innRest(false); }));
+      list.appendChild(item('Rest and save', 'Restore HP and MP, then save', function () { innRest(true); }));
       list.appendChild(item('Not now', '', function () { closeOverlay(); }));
       win.appendChild(list);
       openOverlay(win, { kind: 'inn', back: function () { closeOverlay(); } });
@@ -1356,7 +1362,13 @@ var SagaPlayer = (function () {
       if (trade === 'item') return !eq;
       return true;
     });
-    return mine.length ? mine : rows;
+    var out = (mine.length ? mine : rows).filter(function (r) { return !/^eqp_/.test(r.id) || !gearOwned(r); });
+    if (trade === 'weapon' || trade === 'armor') {
+      var up = rulesList('eqp_').filter(function (r) { return (trade === 'weapon') === (r.slot === 'weapon') && num(r.price, 0) > 0 && !gearOwned(r); });
+      var nt = 99; up.forEach(function (r) { nt = Math.min(nt, num(r.tier, 1)); });
+      up.forEach(function (r) { if (num(r.tier, 1) === nt && out.indexOf(r) < 0) out.push(r); });
+    }
+    return out;
   }
   function gearOwned(r) { return num(r.tier, 1) <= chapterTier() || !!(P.shell.bought && P.shell.bought[r.id]); }
   function statText(r) { return r.stats ? keys(r.stats).map(function (k) { return k + ' +' + r.stats[k]; }).join(', ') : ''; }
@@ -1384,6 +1396,7 @@ var SagaPlayer = (function () {
         }, { disabled: (eq && have) || totalGil() < price }));
         n++;
       });
+      if (!n) pn.body.appendChild(el('p', 'sg-dim', 'Nothing here is worth buying yet. Come back as the road goes on.'));
     } else {
       keys(pack).forEach(function (id) {
         var r = rulesRec(id); if (!r || r.kind === 'key' || num(r.price, 0) < 2) return;
@@ -1451,7 +1464,7 @@ var SagaPlayer = (function () {
     units.forEach(function (u) {
       var c = rulesRec(u.ref) || {}, box = el('div', 'sg-member'), st = u.stats || {};
       box.innerHTML = '<div class="sg-member-top"><strong>' + esc(u.name) + '</strong><span class="sg-chip">Lv ' + u.level + '</span>' + (c.weaponClass ? '<span class="sg-chip">' + esc(c.weaponClass) + '</span>' : '') + '</div>' +
-        '<div>HP ' + u.hp + ' / ' + u.maxHp + bar(u.hp, u.maxHp) + 'MP ' + u.mp + ' / ' + u.maxMp + bar(u.mp, u.maxMp, 'mp') + '</div>' +
+        '<div>HP ' + u.hp + ' / ' + u.maxHp + bar(u.hp, u.maxHp) + 'MP ' + u.mp + ' / ' + u.maxMp + bar(u.mp, u.maxMp, 'mp') + expBarHtml(u.ref, u.level) + '</div>' +
         '<div class="sg-kv">' + ['str', 'mag', 'def', 'mdef', 'spd', 'luck'].filter(function (k) { return st[k] != null; }).map(function (k) { return '<span><b>' + k.toUpperCase() + '</b>' + st[k] + '</span>'; }).join('') + '</div>' +
         ((u.limits || []).length ? '<div class="sg-dim">Limit: ' + esc(u.limits.map(function (l) { return nameOf(l.abl || l.id); }).join(', ')) + '</div>' : '');
       pn.body.appendChild(box);
@@ -1550,11 +1563,15 @@ var SagaPlayer = (function () {
   function worldMapMenu() {
     var pn = panel('World map', mainMenu), om = WD.owRec ? mapData(WD.owRec.id) : null, T = G.T;
     if (!om) { pn.body.appendChild(el('p', 'sg-dim', 'There is no world map in this game.')); openOverlay(pn.win, { kind: 'menu', back: mainMenu }); return; }
-    var cv = makeCanvas(om.w * T, om.h * T), cx = cv.getContext('2d'), held = heldKeys();
-    cx.imageSmoothingEnabled = false;
-    try { ET.drawMap(cx, G.cache, om, { x: 0, y: 0, w: om.w * T, h: om.h * T }, 0); } catch (e) { cx.fillStyle = '#123'; cx.fillRect(0, 0, cv.width, cv.height); }
-    cx.setTransform(1, 0, 0, 1, 0, 0); cx.globalAlpha = 1; cx.globalCompositeOperation = 'source-over';
-    function dot(tx, ty, col, r) { var x = tx * T + T / 2, y = ty * T + T / 2; cx.fillStyle = '#000'; cx.beginPath(); cx.arc(x, y, r + 2, 0, 6.2832); cx.fill(); cx.fillStyle = col; cx.beginPath(); cx.arc(x, y, r, 0, 6.2832); cx.fill(); }
+    var full = makeCanvas(om.w * T, om.h * T), fx0 = full.getContext('2d'), held = heldKeys();
+    fx0.imageSmoothingEnabled = false;
+    try { ET.drawMap(fx0, G.cache, om, { x: 0, y: 0, w: om.w * T, h: om.h * T }, 0); } catch (e) { fx0.fillStyle = '#123'; fx0.fillRect(0, 0, full.width, full.height); }
+    fx0.setTransform(1, 0, 0, 1, 0, 0); fx0.globalAlpha = 1; fx0.globalCompositeOperation = 'source-over';
+    var sc = Math.min(1, 640 / Math.max(full.width, full.height)), mid = full;
+    while (sc < 0.5 * (mid.width / full.width)) { var h2 = makeCanvas(Math.ceil(mid.width / 2), Math.ceil(mid.height / 2)), hx = h2.getContext('2d'); hx.imageSmoothingEnabled = true; hx.imageSmoothingQuality = 'high'; hx.drawImage(mid, 0, 0, h2.width, h2.height); mid = h2; }
+    var cv = makeCanvas(Math.round(full.width * sc), Math.round(full.height * sc)), cx = cv.getContext('2d'), K = sc;
+    cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high'; cx.drawImage(mid, 0, 0, cv.width, cv.height);
+    function dot(tx, ty, col, r) { var x = (tx * T + T / 2) * K, y = (ty * T + T / 2) * K; r *= K; cx.fillStyle = '#000'; cx.beginPath(); cx.arc(x, y, r + 2, 0, 6.2832); cx.fill(); cx.fillStyle = col; cx.beginPath(); cx.arc(x, y, r, 0, 6.2832); cx.fill(); }
     var names = [];
     (WD.owRec.sites || []).forEach(function (st) {
       if (!Array.isArray(st.entrance) || !siteOpen(st, held)) return;
