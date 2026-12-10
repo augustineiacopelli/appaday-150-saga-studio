@@ -252,3 +252,5 @@ body {
 
 .sg-worldmap { display: block; max-width: 100%; max-height: 62vh; width: auto; height: auto; object-fit: contain; margin: 0 auto; image-rendering: auto; border: 2px solid var(--line, #556); box-sizing: border-box; }
 .sg-desc { min-height: 2.6em; margin: 6px 4px 0; }
+
+.sg-obj { display: block; font-size: 13px; line-height: 1.35; margin-top: 3px; opacity: 0.9; }

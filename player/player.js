@@ -1627,7 +1627,7 @@ var SagaPlayer = (function () {
       if (!q || q.stage == null || !def) return;
       any = true;
       var at = def.stageAt ? def.stageAt[q.stage] : -1, st = def.stages[at] || {}, done = at === def.stages.length - 1;
-      pn.body.appendChild(el('div', 'sg-row', '<span>' + esc(nameOf(id)) + '<br><span class="sg-dim">' + esc(st.label || q.stage) + '</span></span>' + (q.failed ? '<span class="sg-chip warn">failed</span>' : done ? '<span class="sg-chip ok">done</span>' : '<span class="sg-chip">active</span>')));
+      pn.body.appendChild(el('div', 'sg-row', '<span>' + esc(nameOf(id)) + (String(st.label || q.stage) === String(nameOf(id)) ? '' : '<span class="sg-dim sg-obj">' + esc(st.label || q.stage) + '</span>') + '</span>' + (q.failed ? '<span class="sg-chip warn">failed</span>' : done ? '<span class="sg-chip ok">done</span>' : '<span class="sg-chip">active</span>')));
     });
     if (!any) pn.body.appendChild(el('p', 'sg-dim', 'No quests yet.'));
     openOverlay(pn.win, { kind: 'menu', back: mainMenu });
