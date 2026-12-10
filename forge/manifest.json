@@ -51,8 +51,8 @@
    "path": "forge/146/ws-charter.js",
    "owner": "146",
    "from": "index.html WS:CHARTER fence",
-   "bytes": 65268,
-   "sha256": "b534569b94ce757ea07d55170719a0b8e66e8b4e03fe28508f0892bd8ec4c09d"
+   "bytes": 65820,
+   "sha256": "411fd6dff8062dfb5155f6bb505fc0e18dda5f840f57606714890445178eb90b"
   },
   {
    "path": "forge/146/ws-charter.css",
@@ -681,8 +681,8 @@
    "path": "core/player-text.js",
    "owner": "derived",
    "from": "player/player.js and player/player.css as strings with their sha256, for Build game",
-   "bytes": 160831,
-   "sha256": "16b4e57df9e04640210f96d105a707b553be6275faf9c902b4cf81c5790e2eef"
+   "bytes": 166530,
+   "sha256": "7f759e2adf66eccbf50a229833d711b02a539bca7121f12c5d55199f7cc48995"
   }
  ]
 }

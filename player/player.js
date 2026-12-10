@@ -201,7 +201,7 @@ var SagaPlayer = (function () {
   var P = { st: null, shell: null, mode: 'boot', walker: null, actors: {}, faults: [], played: [] };
   function freshShell() {
     var s = WD.owRec && Array.isArray(WD.owRec.start) ? WD.owRec.start : [0, 0];
-    return { map: WD.owRec ? WD.owRec.id : null, x: s[0], y: s[1], dir: 'down', opened: {}, keys: {}, purse: { gil: 0, loot: {} }, gear: {}, vitals: {}, steps: 0, playMs: 0, safe: 6 };
+    return { map: WD.owRec ? WD.owRec.id : null, x: s[0], y: s[1], dir: 'down', opened: {}, keys: {}, purse: { gil: 0, loot: {} }, exp: {}, gear: {}, vitals: {}, steps: 0, playMs: 0, safe: 6 };
   }
 
   // ---------------------------------------------------------------- the walker (Day 147 WS:PLAYTEST createWalker)
@@ -400,7 +400,7 @@ var SagaPlayer = (function () {
       effect: function (e, ctx) { effs.push({ e: e, ctx: ctx }); },
       decide: function (question, ctx) { if (k < IX.answers.length) return IX.answers[k++]; if (!q) q = { question: question, ctx: ctx }; return undefined; }
     };
-    var r = IX.kind === 'new' ? H.newGame(G.game, {}, hooks) : H.play(G.game, IX.st0, IX.move, hooks);
+    var sp = IX.kind === 'new' ? startParty() : null, r = IX.kind === 'new' ? H.newGame(G.game, sp ? { party: sp } : {}, hooks) : H.play(G.game, IX.st0, IX.move, hooks);
     IX.effects = effs; IX.q = q; IX.res = r;
     nextEffect();
   }
@@ -636,12 +636,86 @@ var SagaPlayer = (function () {
     });
     return members;
   }
+  // ---------------------------------------------------------------- leveling
+  // Charter battle option "leveling": exp (the default) means every character earns experience from battles and levels on
+  // the exp curve; chapter means levels follow the chapter's target as before. In exp mode a floor keeps a character within
+  // "levelFloor" levels of the chapter's target (default 5, 0 for none), so a player who skips grinding is never stranded.
+  function levelingMode() { var b = ((G.b.charter.ruleset || {}).battle) || {}; return b.leveling === 'chapter' ? 'chapter' : 'exp'; }
+  function levelSlack() { var b = ((G.b.charter.ruleset || {}).battle) || {}; return b.levelFloor == null ? 5 : Math.max(0, Math.floor(num(b.levelFloor, 5))); }
+  function expAt(L) { return L <= 1 ? 0 : Math.floor(40 * Math.pow(L - 1, 2.1)); }
+  function levelForExp(x) { var L = 1; while (L < 99 && expAt(L + 1) <= x) L++; return L; }
+  function targetLevelOf(chId) { var eps = epsFor(chId); return eps ? Math.max(1, Math.min(99, Math.round(num(eps.targetLevel, 1)))) : 10; }
+  function floorLevel(chId) { return Math.max(1, targetLevelOf(chId) - levelSlack()); }
+  // Someone with no experience on the books yet (a new companion) joins level with the party's average, a little behind.
+  function expOf(chr, chId) {
+    var book = P.shell.exp = P.shell.exp || {};
+    if (book[chr] == null) {
+      var known = keys(book).map(function (k) { return num(book[k], 0); }), avg = known.length ? known.reduce(function (a, b) { return a + b; }, 0) / known.length : 0;
+      book[chr] = Math.max(expAt(floorLevel(chId)), Math.round(avg * 0.9));
+    }
+    return num(book[chr], 0);
+  }
+  function levelOf(chr, chId) {
+    if (levelingMode() === 'chapter') return targetLevelOf(chId);
+    return Math.max(floorLevel(chId), levelForExp(expOf(chr, chId)));
+  }
+  // A save or Test Play start that carries no experience begins everyone at the chapter's target level.
+  function seedExp(chId) { var at = expAt(targetLevelOf(chId)); P.shell.exp = {}; roster().concat(rosterAll()).forEach(function (id) { P.shell.exp[id] = at; }); }
+  function toNextText(chr) {
+    if (levelingMode() === 'chapter') return '';
+    var x = expOf(chr, P.st.chapter), L = levelOf(chr, P.st.chapter);
+    return L >= 99 ? 'EXP ' + x : 'EXP ' + x + ', next level in ' + Math.max(0, expAt(L + 1) - x);
+  }
+  // Stats of one member at a given level, read back from ENGINE_BATTLE the way the Status screen does.
+  function statsAtLevel(chr, level) {
+    try {
+      var ms = partyBase(), m = ms.filter(function (x) { return x.chr === chr; })[0]; if (!m) return null;
+      m.level = level;
+      var trp = rulesList('trp_')[0], S = EB.init({ ruleset: G.b.charter.ruleset, records: G.b.rules, party: ms, troopId: trp ? trp.id : null, weatherId: null }, 1, { waitMode: true });
+      var u = S.units.filter(function (x) { return x.side === 'party' && x.ref === chr; })[0];
+      return u ? u.stats : null;
+    } catch (e) { return null; }
+  }
+  // Awards a won battle's experience: each fighter still standing earns the whole amount. Reserves and the fallen earn
+  // nothing. Returns the level ups, each with the stat gains.
+  function awardExp(res) {
+    var total = Math.max(0, Math.round(num(res && res.rewards && res.rewards.exp, 0)));
+    if (!total || levelingMode() === 'chapter') return { total: total, ups: [] };
+    var ch = P.st.chapter, fighters = {}, all = rosterAll(), ups = [], before = {};
+    (res.partyEnd || []).forEach(function (u) { fighters[u.chr] = !u.ko; });
+    all.forEach(function (id) { before[id] = { lv: levelOf(id, ch), st: null }; });
+    all.forEach(function (id) {
+      if (fighters[id] === true) P.shell.exp[id] = expOf(id, ch) + total;
+    });
+    all.forEach(function (id) {
+      var now = levelOf(id, ch), was = before[id].lv;
+      if (now <= was) return;
+      var a = statsAtLevel(id, was), b = statsAtLevel(id, now), gains = [];
+      ((G.b.charter.ruleset || {}).stats || []).forEach(function (sd) { var d = a && b ? num(b[sd.key], 0) - num(a[sd.key], 0) : 0; if (d > 0) gains.push({ label: sd.label || sd.key, d: d }); });
+      ups.push({ chr: id, from: was, to: now, gains: gains });
+    });
+    P.statusMemo = null;
+    return { total: total, ups: ups };
+  }
+  function levelUpScreen(ups, next) {
+    var pn = panel('Level Up!', null);
+    ups.forEach(function (u) {
+      var box = el('div', 'sg-member');
+      box.innerHTML = '<div class="sg-member-top"><strong>' + esc(nameOf(u.chr)) + '</strong><span class="sg-chip">Lv ' + u.from + ' to ' + u.to + '</span></div>' +
+        '<div class="sg-kv">' + u.gains.map(function (g) { return '<span><b>' + esc(String(g.label)) + '</b>+' + g.d + '</span>'; }).join('') + '</div>';
+      pn.body.appendChild(box);
+    });
+    pn.body.appendChild(item('Continue', '', function () { closeOverlay(); next(); }));
+    openOverlay(pn.win, { kind: 'menu', back: null });
+    sfx('ui', 'confirm');
+    live('Level up. ' + ups.map(function (u) { return nameOf(u.chr) + ' reached level ' + u.to; }).join(', '));
+  }
   function buildParty(chId, chars) {
     var prog = (G.b.charter.ruleset || {}).progression, eps = epsFor(chId);
     var level = eps ? num(eps.targetLevel, 1) : 10, tier = eps ? num(eps.gearTier, 1) : 1;
     var members = chars.map(rulesRec).filter(Boolean).slice(0, PARTY_MAX).map(function (c, i) {
       var eq = ['weapon', 'armor', 'accessory'].map(function (s) { return bestGear(s, c.weaponClass, tier); }).filter(Boolean).map(function (e) { return e.id; });
-      var m = { chr: c.id, level: Math.max(1, Math.min(99, Math.round(level))), equipment: eq, materia: [], abilities: eps && Array.isArray(eps.abilities) ? eps.abilities.slice() : [], row: 'front' };
+      var m = { chr: c.id, level: Math.max(1, Math.min(99, Math.round(levelOf(c.id, chId)))), equipment: eq, materia: [], abilities: eps && Array.isArray(eps.abilities) ? eps.abilities.slice() : [], row: 'front' };
       if (prog === 'jobs') { var js = eps && Array.isArray(eps.jobSet) && eps.jobSet.length ? eps.jobSet : null; m.job = js ? js[i % js.length] : null; m.jobLevel = m.level; }
       if (prog === 'classes') { var cs = eps && Array.isArray(eps.classSet) && eps.classSet.length ? eps.classSet : null; m.cls = cs ? cs[i % cs.length] : null; }
       return m;
@@ -897,28 +971,27 @@ var SagaPlayer = (function () {
     var o = s.o, res = s.S.result;
     spendPack(res, s.kit || {});
     if (outcome === 'win' || outcome === 'flee') takeVitals(res);
+    var aw = outcome === 'win' ? awardExp(res) : { total: 0, ups: [] };
     if (o.source === 'encounter') {
       if (outcome === 'win') {
         var gil = 0, t = rulesRec(o.trp);
         (t && t.members || []).forEach(function (m) { var e = rulesRec(m.enm); gil += e ? num(e.gil, 0) : 0; });
         var found = rollDrops(o.trp);
         if (gil) P.shell.purse.gil += gil;
-        if (gil || found.length) toast('Victory!' + (gil ? ' ' + gil + ' gil.' : '') + (found.length ? ' Found ' + tally(found) + '.' : ''));
+        if (gil || aw.total || found.length) toast('Victory!' + (gil ? ' ' + gil + ' gil.' : '') + (aw.total && levelingMode() === 'exp' ? ' ' + aw.total + ' EXP.' : '') + (found.length ? ' Found ' + tally(found) + '.' : ''));
         P.shell.safe = 8;
       }
     }
     P.mode = 'event';
     var lose = outcome === 'lose' || outcome === 'timeout';
-    if (o.source === 'encounter') {
-      if (lose) { gameOver(); return; }
-      P.mode = 'field';
+    var cont = function () {
       playMusic(P.storyMusic && P.storyMusic !== 'stop' ? P.storyMusic : locationMusic());
+      if (o.source === 'encounter') { P.mode = 'field'; o.done(outcome); afterQuiet(); return; }
       o.done(outcome);
-      afterQuiet();
-      return;
-    }
-    playMusic(P.storyMusic && P.storyMusic !== 'stop' ? P.storyMusic : locationMusic());
-    o.done(outcome);
+    };
+    if (o.source === 'encounter' && lose) { gameOver(); return; }
+    if (aw.ups.length) { levelUpScreen(aw.ups, cont); return; }
+    cont();
   }
   // The command menu, a port of Day 147 WS:BATTLE menuFor: root commands, then abilities, then targets. Escape is offered
   // only when the story's question allows it (canEscape), as Day 149's contract requires.
@@ -1127,6 +1200,7 @@ var SagaPlayer = (function () {
     keys(base).forEach(function (k) { if (sh[k] === undefined) sh[k] = base[k]; });
     if (!worldRec(sh.map) || !mapData(sh.map)) { sh.map = base.map; sh.x = base.x; sh.y = base.y; }
     P.st = st; P.shell = sh; P.actors = {}; P.statusMemo = null; P.storyMusic = null; P.enterPending = null; P.played = []; BT = null; IX = null;
+    if (!isObj(save.shell) || !isObj(save.shell.exp) || !keys(save.shell.exp).length) seedExp(P.st.chapter);
     makeWalker();
     closeOverlay();
     TXT.cur = null; FX.fade = 0;
@@ -1382,7 +1456,7 @@ var SagaPlayer = (function () {
         ((u.limits || []).length ? '<div class="sg-dim">Limit: ' + esc(u.limits.map(function (l) { return nameOf(l.abl || l.id); }).join(', ')) + '</div>' : '');
       pn.body.appendChild(box);
     });
-    pn.body.appendChild(el('p', 'sg-note', esc('Levels follow the chapter: ' + chapterName(P.st.chapter) + ' expects level ' + (eps ? eps.targetLevel : '?') + '.')));
+    pn.body.appendChild(el('p', 'sg-note', esc(levelingMode() === 'chapter' ? 'Levels follow the chapter: ' + chapterName(P.st.chapter) + ' expects level ' + (eps ? eps.targetLevel : '?') + '.' : 'Fight to earn experience. ' + chapterName(P.st.chapter) + ' expects about level ' + (eps ? eps.targetLevel : '?') + '.')));
     openOverlay(pn.win, { kind: 'menu', back: mainMenu });
   }
   function equipMenu(mi) {
@@ -2143,6 +2217,7 @@ var SagaPlayer = (function () {
     if (!at || !mapData(at.map) && at.map !== WD.owRec.id) return 'There is no place to stand for this test.';
     sh.map = at.map; sh.x = at.at[0]; sh.y = at.at[1]; sh.dir = at.dir || 'down';
     P.st = st; P.shell = sh; P.actors = {}; P.statusMemo = null; P.storyMusic = null; P.enterPending = null; P.played = []; P.faults = []; P.lastAuto = null; BT = null; IX = null;
+    seedExp(P.st.chapter);
     makeWalker();
     closeOverlay();
     TXT.cur = null; FX.fade = 1; FX.fadeFrom = 1; FX.fadeTo = 0; FX.fadeMs = 500; FX.fadeT = 0; FX.after = null;

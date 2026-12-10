@@ -102,7 +102,9 @@
         fd('waitMode', 'Wait mode', 'bool', { help: 'Pause the gauges while a menu is open.' }),
         fd('tickRate', 'Tick rate', 'int', { min: 1, max: 240 }),
         fd('recovery', 'Recovery', 'enum', { values: ['battle', 'items', 'walk'], help: 'How the party recovers HP and MP. battle: full refill after every battle. items: only magic and items heal. walk: slow recovery while walking, plus magic and items.' }),
-        fd('walkSteps', 'Walking recovery', 'int', { min: 1, max: 500, help: 'Walk mode only: steps for the party to recover 1 percent of its HP and MP.' })
+        fd('walkSteps', 'Walking recovery', 'int', { min: 1, max: 500, help: 'Walk mode only: steps for the party to recover 1 percent of its HP and MP.' }),
+        fd('leveling', 'Leveling', 'enum', { values: ['exp', 'chapter'], help: 'How characters gain levels. exp: every character earns experience from battles and levels on the experience curve, so grinding pays (the default). chapter: levels simply follow each chapter\'s target level.' }),
+        fd('levelFloor', 'Level floor', 'int', { min: 0, max: 50, help: 'Exp mode only: a character never falls more than this many levels below the chapter\'s target level, so a player who skips grinding is not stranded. Empty means 5. 0 means no floor.' })
       ] }),
       fd('savePolicy', 'Save policy', 'object', { required: true, of: [
         fd('slots', 'Slots', 'int', { required: true, min: 1, max: 16 }),
