@@ -166,6 +166,7 @@ body {
 .sg-bar { position: relative; height: 6px; background: rgba(0, 0, 0, 0.45); border-radius: 3px; overflow: hidden; margin: 2px 0 4px; }
 .sg-bar i { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, #5fd17a, #b8f070); }
 .sg-bar.mp i { background: linear-gradient(90deg, #4f8ff0, #8fd0ff); }
+.sg-bar.exp i { background: linear-gradient(90deg, #e0a030, #ffe08a); }
 .sg-chip { display: inline-block; padding: 1px 6px; border-radius: 999px; background: rgba(255, 255, 255, 0.14); font-size: 0.78em; color: var(--ink); }
 .sg-chip.ok { background: rgba(95, 209, 122, 0.25); }
 .sg-chip.warn { background: rgba(240, 200, 80, 0.25); }

@@ -661,10 +661,14 @@ var SagaPlayer = (function () {
   }
   // A save or Test Play start that carries no experience begins everyone at the chapter's target level.
   function seedExp(chId) { var at = expAt(targetLevelOf(chId)); P.shell.exp = {}; roster().concat(rosterAll()).forEach(function (id) { P.shell.exp[id] = at; }); }
-  function toNextText(chr) {
+  // The Status screen's experience bar: total experience over the amount that reaches the next level. The bar fills with
+  // the progress between this level's threshold and the next one. Empty in chapter mode, where there is nothing to earn.
+  function expBarHtml(chr, level) {
     if (levelingMode() === 'chapter') return '';
-    var x = expOf(chr, P.st.chapter), L = levelOf(chr, P.st.chapter);
-    return L >= 99 ? 'EXP ' + x : 'EXP ' + x + ', next level in ' + Math.max(0, expAt(L + 1) - x);
+    var x = expOf(chr, P.st.chapter), L = clamp(level, 1, 99);
+    if (L >= 99) return '<div>EXP ' + x + ' / max</div>' + bar(1, 1, 'exp');
+    var lo = expAt(L), hi = expAt(L + 1);
+    return '<div>EXP ' + x + ' / ' + hi + '</div>' + bar(Math.max(0, x - lo), hi - lo, 'exp');
   }
   // Stats of one member at a given level, read back from ENGINE_BATTLE the way the Status screen does.
   function statsAtLevel(chr, level) {
@@ -1451,7 +1455,7 @@ var SagaPlayer = (function () {
     units.forEach(function (u) {
       var c = rulesRec(u.ref) || {}, box = el('div', 'sg-member'), st = u.stats || {};
       box.innerHTML = '<div class="sg-member-top"><strong>' + esc(u.name) + '</strong><span class="sg-chip">Lv ' + u.level + '</span>' + (c.weaponClass ? '<span class="sg-chip">' + esc(c.weaponClass) + '</span>' : '') + '</div>' +
-        '<div>HP ' + u.hp + ' / ' + u.maxHp + bar(u.hp, u.maxHp) + 'MP ' + u.mp + ' / ' + u.maxMp + bar(u.mp, u.maxMp, 'mp') + '</div>' +
+        '<div>HP ' + u.hp + ' / ' + u.maxHp + bar(u.hp, u.maxHp) + 'MP ' + u.mp + ' / ' + u.maxMp + bar(u.mp, u.maxMp, 'mp') + expBarHtml(u.ref, u.level) + '</div>' +
         '<div class="sg-kv">' + ['str', 'mag', 'def', 'mdef', 'spd', 'luck'].filter(function (k) { return st[k] != null; }).map(function (k) { return '<span><b>' + k.toUpperCase() + '</b>' + st[k] + '</span>'; }).join('') + '</div>' +
         ((u.limits || []).length ? '<div class="sg-dim">Limit: ' + esc(u.limits.map(function (l) { return nameOf(l.abl || l.id); }).join(', ')) + '</div>' : '');
       pn.body.appendChild(box);
