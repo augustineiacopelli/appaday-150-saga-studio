@@ -2579,7 +2579,6 @@ var SagaPlayer = (function () {
       vehicle: function () { return JSON.parse(JSON.stringify(vehOf())); },
       placeShip: function (x, y) { return placeVehicle('ship', [x, y]); },
       can: function (x, y) { var m = WD.maps[WD.owRec.id] || mapData(WD.owRec.id), i = y * m.w + x; return { foot: footOk(m.ow, i, heldKeys()), site: !!WD.siteAt[i], tr: transferFor(m, x, y, heldKeys(), true, null) }; },
-      held: function () { return heldKeys(); },
       ow: function () { var m = WD.maps[WD.owRec.id] || mapData(WD.owRec.id); return { w: m.w, h: m.h, sea: m.ow.sea, gateAt: m.ow.gateAt, st: m.ow.st, ground: m.ow.ground }; },
       newGame: function () { newGame(); },
       title: function () { title(); },
