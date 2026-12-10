@@ -1360,7 +1360,13 @@ var SagaPlayer = (function () {
       if (trade === 'item') return !eq;
       return true;
     });
-    return mine.length ? mine : rows;
+    var out = (mine.length ? mine : rows).filter(function (r) { return !/^eqp_/.test(r.id) || !gearOwned(r); });
+    if (trade === 'weapon' || trade === 'armor') {
+      var up = rulesList('eqp_').filter(function (r) { return (trade === 'weapon') === (r.slot === 'weapon') && num(r.price, 0) > 0 && !gearOwned(r); });
+      var nt = 99; up.forEach(function (r) { nt = Math.min(nt, num(r.tier, 1)); });
+      up.forEach(function (r) { if (num(r.tier, 1) === nt && out.indexOf(r) < 0) out.push(r); });
+    }
+    return out;
   }
   function gearOwned(r) { return num(r.tier, 1) <= chapterTier() || !!(P.shell.bought && P.shell.bought[r.id]); }
   function statText(r) { return r.stats ? keys(r.stats).map(function (k) { return k + ' +' + r.stats[k]; }).join(', ') : ''; }
@@ -1388,6 +1394,7 @@ var SagaPlayer = (function () {
         }, { disabled: (eq && have) || totalGil() < price }));
         n++;
       });
+      if (!n) pn.body.appendChild(el('p', 'sg-dim', 'Nothing here is worth buying yet. Come back as the road goes on.'));
     } else {
       keys(pack).forEach(function (id) {
         var r = rulesRec(id); if (!r || r.kind === 'key' || num(r.price, 0) < 2) return;
