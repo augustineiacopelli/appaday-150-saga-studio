@@ -2320,7 +2320,13 @@ var SagaPlayer = (function () {
     seen[kOf(start)] = { prev: null, dir: null };
     function isGoal(n) {
       if (n.map !== target.map) return false;
-      if (o.adjacent) return Math.abs(n.x - target.x) + Math.abs(n.y - target.y) === 1;
+      if (o.adjacent) {
+        var ddx = Math.abs(n.x - target.x), ddy = Math.abs(n.y - target.y);
+        if (ddx + ddy === 1) return true;
+        // Across a counter, a table or an altar: the same one cell reach a person has when pressing A.
+        if (ddx + ddy === 2 && (ddx === 0 || ddy === 0)) { var cm = mapData(n.map); if (cm && cm.kind !== 'overworld') { var mx = (n.x + target.x) / 2, my = (n.y + target.y) / 2; return !passable(cm, mx, my, held0); } }
+        return false;
+      }
       return n.x === target.x && n.y === target.y;
     }
     if (isGoal(start)) return { dirs: [], face: o.adjacent ? faceTo(start, target) : null };
