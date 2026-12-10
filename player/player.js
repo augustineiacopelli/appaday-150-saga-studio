@@ -353,7 +353,8 @@ var SagaPlayer = (function () {
     var w = P.walker;
     P.actors[npc.id] = P.actors[npc.id] || {};
     P.actors[npc.id].dir = OPPOSITE[w.dir];
-    var mv = talkMove(npc.id);
+    var mv = talkMove(npc.id), shop = isShopkeeper(npc) ? shopFor(npc) : null;
+    if (shop) { var open = function () { shopMenu(shop, npc, 'buy'); }; if (mv) play(mv, open); else sayLocal(npc.id, ['Welcome! Have a look at what I have.'], open); return; }
     if (mv) { play(mv); return; }
     if (npc.role === 'innkeeper') { innFlow(npc); return; }
     sayLocal(npc.id, [fallbackLine(npc)]);
@@ -385,10 +386,10 @@ var SagaPlayer = (function () {
 
   // ---------------------------------------------------------------- playing a move (the answers loop)
   var IX = null;
-  function play(mv) { begin({ kind: 'move', move: mv, st0: copy(P.st) }); }
+  function play(mv, after) { begin({ kind: 'move', move: mv, st0: copy(P.st), after: after || null }); }
   function begin(o) {
     stopWalking();
-    IX = { kind: o.kind, move: o.move || null, st0: o.st0, answers: [], shown: 0, effects: [], q: null, res: null, local: o.local || null, done: o.done || null };
+    IX = { kind: o.kind, move: o.move || null, st0: o.st0, answers: [], shown: 0, effects: [], q: null, res: null, local: o.local || null, done: o.done || null, after: o.after || null };
     P.mode = 'event';
     rerun();
   }
@@ -424,6 +425,7 @@ var SagaPlayer = (function () {
     P.mode = 'field';
     if (ix.kind === 'new') { P.enterPending = P.shell.map; if (!P.storyMusic) playMusic(locationMusic()); }
     autosave();
+    if (ix.after) { ix.after(); return; }
     afterQuiet();
   }
   // Called whenever the player stands still with nothing running: entering a map (mapEnter, once per arrival), then any
@@ -680,7 +682,7 @@ var SagaPlayer = (function () {
   function gearChoices(slot, chr) {
     var c = rulesRec(chr), tier = chapterTier();
     return rulesList('eqp_').filter(function (e) {
-      if (e.slot !== slot || num(e.tier, 1) > tier) return false;
+      if (e.slot !== slot || (num(e.tier, 1) > tier && !(P.shell.bought && P.shell.bought[e.id]))) return false;
       return !(slot === 'weapon' && e.weaponClass && c && c.weaponClass && String(e.weaponClass).toLowerCase() !== String(c.weaponClass).toLowerCase());
     });
   }
@@ -1253,6 +1255,82 @@ var SagaPlayer = (function () {
     mainMenu();
   }
   function closeMenu() { closeOverlay(); if (P.mode === 'menu') P.mode = 'field'; }
+  // ---------------------------------------------------------------- shops: buy and sell
+  // A Rules shop (shp_) lists what it stocks. The town a shopkeeper stands in picks the shop: the one whose chapter is the
+  // town's or the nearest one before it. The keeper's own trade (item, weapon, armor) picks which of its wares are on the
+  // counter. Items go into the pack, bought gear is kept in shell.bought and may be worn above the chapter's tier.
+  function isShopkeeper(npc) { return /^shop/.test(String(npc.slot || npc.role || '')); }
+  function totalGil() { return num(P.st.gil, 0) + num(P.shell.purse.gil, 0); }
+  function spendGil(n) {
+    var p = Math.min(n, num(P.shell.purse.gil, 0)); P.shell.purse.gil -= p; n -= p;
+    if (n > 0) P.st.gil = Math.max(0, num(P.st.gil, 0) - n);
+  }
+  function shopFor(npc) {
+    var shops = rulesList('shp_'); if (!shops.length) return null;
+    var at = G.chIdx[npc.chapter]; if (at == null) at = G.chIdx[P.st.chapter]; if (at == null) at = 0;
+    var best = null, bi = -1;
+    shops.forEach(function (sh) { var i = G.chIdx[sh.chapterAvailable]; i = i == null ? 0 : i; if (i <= at && i >= bi) { best = sh; bi = i; } });
+    return best || shops[0];
+  }
+  function shopWares(shop, npc) {
+    var trade = String(npc.slot || npc.role || '').replace(/^shop:?/, ''), rows = [];
+    (shop.inventory || []).forEach(function (l) { var r = l && rulesRec(l.item); if (r) rows.push(r); });
+    var mine = rows.filter(function (r) {
+      var eq = /^eqp_/.test(r.id);
+      if (trade === 'weapon') return eq && r.slot === 'weapon';
+      if (trade === 'armor') return eq && r.slot !== 'weapon';
+      if (trade === 'item') return !eq;
+      return true;
+    });
+    return mine.length ? mine : rows;
+  }
+  function gearOwned(r) { return num(r.tier, 1) <= chapterTier() || !!(P.shell.bought && P.shell.bought[r.id]); }
+  function statText(r) { return r.stats ? keys(r.stats).map(function (k) { return k + ' +' + r.stats[k]; }).join(', ') : ''; }
+  function shopMenu(shop, npc, tab) {
+    var pn = panel(shop.name || 'Shop', function () { closeOverlay(); }), wares = shopWares(shop, npc);
+    P.shell.bought = P.shell.bought || {};
+    pn.body.appendChild(el('p', 'sg-dim', esc(totalGil() + ' gil')));
+    var tabs = el('div', 'sg-btns');
+    ['buy', 'sell'].forEach(function (t) {
+      var b = el('button', 'sg-back' + (t === tab ? ' sg-sel' : ''), t === 'buy' ? 'Buy' : 'Sell'); b.type = 'button'; b.setAttribute('aria-pressed', t === tab ? 'true' : 'false');
+      b.addEventListener('click', function () { audioUnlock(); shopMenu(shop, npc, t); });
+      tabs.appendChild(b);
+    });
+    pn.body.appendChild(tabs);
+    var pack = packCounts(), n = 0;
+    if (tab === 'buy') {
+      wares.forEach(function (r) {
+        var eq = /^eqp_/.test(r.id), price = Math.max(0, num(r.price, 0)), have = eq ? gearOwned(r) : num(pack[r.id], 0);
+        var sub = price + ' gil' + (eq ? (statText(r) ? ', ' + statText(r) : '') + (have ? ', owned' : '') : ', have ' + have);
+        pn.body.appendChild(item(r.name || r.id, sub, function () {
+          if (totalGil() < price) { toast('Not enough gil.'); return; }
+          spendGil(price);
+          if (eq) P.shell.bought[r.id] = 1; else P.shell.purse.loot[r.id] = num(P.shell.purse.loot[r.id], 0) + 1;
+          P.statusMemo = null; sfx('ui', 'confirm'); toast('Bought ' + (r.name || r.id) + '.'); autosave(); shopMenu(shop, npc, 'buy');
+        }, { disabled: (eq && have) || totalGil() < price }));
+        n++;
+      });
+    } else {
+      keys(pack).forEach(function (id) {
+        var r = rulesRec(id); if (!r || r.kind === 'key' || num(r.price, 0) < 2) return;
+        var val = Math.floor(num(r.price, 0) / 2);
+        pn.body.appendChild(item(r.name || id, val + ' gil each, have ' + pack[id], function () {
+          packTake(id, 1); P.shell.purse.gil += val; sfx('ui', 'confirm'); toast('Sold ' + (r.name || id) + '.'); autosave(); shopMenu(shop, npc, 'sell');
+        })); n++;
+      });
+      keys(P.shell.bought).forEach(function (id) {
+        var r = rulesRec(id); if (!r || num(r.price, 0) < 2) return;
+        var worn = roster().some(function (c) { var o = P.shell.gear[c]; return isObj(o) && isObj(o.equipment) && o.equipment[r.slot] === id; });
+        var val = Math.floor(num(r.price, 0) / 2);
+        pn.body.appendChild(item(r.name || id, val + ' gil' + (worn ? ', worn' : ''), function () {
+          delete P.shell.bought[id]; P.shell.purse.gil += val; P.statusMemo = null; sfx('ui', 'confirm'); toast('Sold ' + (r.name || id) + '.'); autosave(); shopMenu(shop, npc, 'sell');
+        }, { disabled: worn })); n++;
+      });
+    }
+    if (!n) pn.body.appendChild(el('p', 'sg-note', tab === 'buy' ? 'Nothing is for sale here.' : 'You have nothing this shop will buy.'));
+    openOverlay(pn.win, { kind: 'menu', back: function () { closeOverlay(); } });
+    live((shop.name || 'Shop') + ', ' + tab + '.');
+  }
   // Party: who fights (the first four) and who waits in reserve. Tap one member, then another, to swap their places.
   function partyMenu(pick) {
     var pn = panel('Party', mainMenu), all = rosterAll(), hint = pick != null && all[pick] ? 'Swap ' + nameOf(all[pick]) + ' with:' : 'Tap a member, then another to swap places.';
