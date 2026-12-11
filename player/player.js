@@ -494,6 +494,15 @@ var SagaPlayer = (function () {
       return;
     }
     var ci = G.chIdx[P.st.chapter] || 0, gil = 40 + 30 * ci + (hash32(k) % 25);
+    // A blend: about half the chests hold gil, the rest a consumable, the dearer ones turning up as the chapters go on.
+    var cons = rulesList('itm_').filter(function (r) { return r.kind === 'consumable' && r.effect && num(r.price, 0) > 0; }).sort(function (a, b) { return num(a.price, 0) - num(b.price, 0); });
+    if (cons.length && hash32(k + 't') % 100 >= 45) {
+      var top = Math.min(cons.length, 2 + ci), pick = cons[hash32(k + 'i') % top], qty = 1 + (hash32(k + 'q') % 3 === 0 ? 1 : 0);
+      P.shell.purse.loot = P.shell.purse.loot || {};
+      P.shell.purse.loot[pick.id] = num(P.shell.purse.loot[pick.id], 0) + qty;
+      sayLocal(null, ['Inside the chest: ' + (qty > 1 ? qty + ' ' : '') + (pick.name || pick.id) + '.']);
+      return;
+    }
     P.shell.purse.gil += gil;
     sayLocal(null, ['Inside the chest: ' + gil + ' gil.']);
   }
