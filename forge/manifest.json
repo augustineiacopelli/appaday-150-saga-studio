@@ -345,8 +345,8 @@
    "path": "forge/148/world-generate.js",
    "owner": "148",
    "from": "src/world-generate.js",
-   "bytes": 46302,
-   "sha256": "1b1007548c6a959bcbc60645e52f5ebd935e7e17444fc79e9030eff167e49345"
+   "bytes": 46364,
+   "sha256": "c8b5ba56d3bc8c1ffeacb4b45b0ebaf89b4cfdee5b0d904f107b7062c1644744"
   },
   {
    "path": "forge/148/world-checks.js",
@@ -387,8 +387,8 @@
    "path": "forge/148/ws-sites.js",
    "owner": "148",
    "from": "src/ws-sites.js",
-   "bytes": 16624,
-   "sha256": "be07ecdee999e497b61088bf9f1f434ecbfd7d1d8d0a0d24de6b3f9bc42b6753"
+   "bytes": 18523,
+   "sha256": "b6b0cfb0d4ede8744c10f8eb2bf8d259bb9500c5fa514713795426b660e44ddf"
   },
   {
    "path": "forge/148/ws-encounters.js",
