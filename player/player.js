@@ -2117,6 +2117,49 @@ var SagaPlayer = (function () {
     var blade = Math.floor(now() / 90) % 2 === 0;
     r('#cfd6df', 9, blade ? -7 : -3, 1, 4);
   }
+  // What the cells of an interior should show beyond the tiles: a boss waiting where the story will start its fight, a small
+  // key over the key chest, a star over the sealed prize, a padlock on a door that is still shut.
+  function bossTroopOf(evtId) {
+    var e = storyRec(evtId), found = null;
+    (e && e.pages || []).forEach(function (pg) { (function walk(l) { (l || []).forEach(function (c) { if (c && c.op === 'startBattle' && c.trp && !found) found = c.trp; if (c && c.op === 'if') { walk(c.then); walk(c['else']); } }); })(pg.cmds); });
+    return found;
+  }
+  function bossSpriteOf(trp) {
+    var t = rulesRec(trp), fam = null;
+    (t && t.members || []).forEach(function (mb) { var en = rulesRec(mb.enm); if (en && en.isBoss && !fam) fam = en.family; });
+    if (!fam) return null;
+    var l = artList('spr_').filter(function (r) { return r.subject && r.subject.kind === 'fam' && r.subject.ref === fam; });
+    return l.filter(function (r) { return /battle/.test(r.id); })[0] || l[0] || null;
+  }
+  function fieldMarks(m) {
+    var out = [], held = heldKeys();
+    movesNow().forEach(function (mv) {
+      var e = mv.by === 'step' && mv.map === m.id ? storyRec(mv.evt) : null;
+      if (e && e.kind === 'boss' && Array.isArray(e.at)) out.push({ kind: 'boss', at: e.at, spr: bossSpriteOf(bossTroopOf(mv.evt)) });
+    });
+    m.features.forEach(function (f) {
+      if (f.kind === 'lock' && !(f.requires || []).every(function (k) { return held[k]; })) out.push({ kind: 'lock', at: f.at });
+      if (f.kind === 'chest' && !P.shell.opened[m.id + '@' + f.at[0] + ',' + f.at[1]]) {
+        if (typeof f.item === 'string' && /^item:key:/.test(f.item)) out.push({ kind: 'key', at: f.at });
+        else if (f.prize) out.push({ kind: 'seal', at: f.at });
+      }
+    });
+    return out;
+  }
+  function drawMark(ctx, k, x, y, t) {
+    var u = G.u, bob = Math.round(Math.sin(t / 380) * u);
+    function r(c, dx, dy, w, h) { ctx.fillStyle = c; ctx.fillRect(x + dx * u, y + dy * u, w * u, h * u); }
+    if (k.kind === 'boss') {
+      if (k.spr) { try { ER.draw.sprite(ctx, G.cache, k.spr.id, null, t, x, y, { dir: 'down', pose: 'stand' }); return; } catch (e) { /* drawn below */ } }
+      r('rgba(0,0,0,0.4)', -7, -2, 14, 3); r('#5a0f18', -6, -16, 12, 14); r('#c0303c', -4, -14, 8, 6); r('#f4e4b0', -3, -12, 2, 2); r('#f4e4b0', 1, -12, 2, 2);
+      return;
+    }
+    if (k.kind === 'lock') { r('#101018', -4, -9, 8, 7); r('#d8b048', -3, -8, 6, 5); r('#101018', -1, -6, 2, 2); r('#d8b048', -3, -12, 1, 4); r('#d8b048', 2, -12, 1, 4); r('#d8b048', -3, -13, 6, 1); return; }
+    // a bright mote above a chest: gold key for the key chest, a pale star for the prize
+    var cy = -17 + bob;
+    if (k.kind === 'key') { r('#f6d860', -2, cy, 4, 4); r('#101018', -1, cy + 1, 2, 2); r('#f6d860', 0, cy + 4, 1, 5); r('#f6d860', 1, cy + 7, 2, 1); return; }
+    r('#e8f0ff', -1, cy, 2, 8); r('#e8f0ff', -4, cy + 3, 8, 2); r('#9cc4ff', -2, cy + 1, 4, 6); r('#9cc4ff', -3, cy + 3, 6, 2);
+  }
   function drawField(ctx, t) {
     var m = curMap(), T = G.T;
     if (!m) return;
@@ -2129,6 +2172,13 @@ var SagaPlayer = (function () {
       if (at[0] * T + T < cam.x || at[0] * T > cam.x + G.W + T || at[1] * T + T < cam.y || at[1] * T > cam.y + G.H + T * 2) return;
       sprites.push({ y: at[1], draw: function () { var x = at[0] * T + T / 2 - cam.x, y = at[1] * T + T - 1 - cam.y; if (n.sprite && artRec(n.sprite)) { try { ER.draw.sprite(ctx, G.cache, n.sprite, null, t, x, y, { dir: a.dir || n.facing || 'down', pose: 'stand' }); return; } catch (e) { /* marker below */ } } ctx.fillStyle = '#d8c070'; ctx.fillRect(x - 3, y - 10, 6, 10); } });
     });
+    if (m.kind !== 'overworld') {
+      var vis = fieldMarks(m);
+      vis.forEach(function (k) {
+        if (k.at[0] * T + T < cam.x || k.at[0] * T > cam.x + G.W + T || k.at[1] * T + T < cam.y || k.at[1] * T > cam.y + G.H + T * 2) return;
+        sprites.push({ y: k.at[1] + 0.003, draw: function () { drawMark(ctx, k, k.at[0] * T + T / 2 - cam.x, k.at[1] * T + T - 1 - cam.y, t); } });
+      });
+    }
     var w = P.walker, spr = leaderSprite(), vo = m.kind === 'overworld' ? vehOf().on : null;
     if (m.kind === 'overworld') ['ship', 'airship'].forEach(function (k) {
       var q = vehOf()[k]; if (!q) return;
@@ -2564,6 +2614,7 @@ var SagaPlayer = (function () {
       },
       story: function () { return copy(P.st); },
       shell: function () { return copy(P.shell); },
+      giveKey: function (k) { P.shell.keys[k] = 1; return true; },
       moves: function () { return movesNow(); },
       faults: function () { return copy(P.faults); },
       played: function () { return copy(P.played); },
