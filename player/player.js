@@ -673,6 +673,7 @@ var SagaPlayer = (function () {
     if (t.shown < n) { t.shown = n; return; }
     sfx('ui', 'move');
     if (t.page + 1 < t.pages.length) { t.page++; t.shown = 0; t.t = 0; return; }
+    if (BT && BT.hold) { TXT.cur = null; BT.hold = false; return; }
     // A question asked right after a line keeps the line on screen beside its options.
     var nx = IX && IX.effects[IX.shown];
     if (!(nx && nx.e && nx.e.kind === 'choice')) TXT.cur = null;
@@ -685,7 +686,7 @@ var SagaPlayer = (function () {
     if (question.kind === 'choice') { showChoice(question, TXT.choice); return; }
     if (question.kind === 'battle') {
       var trp = question.trp, eff = TXT.battle || {};
-      startBattle({ trp: trp, canEscape: !!question.canEscape, canLose: !!question.canLose, source: 'story', done: function (outcome) { answer(OUTCOMES[outcome] || 'lose'); } });
+      startBattle({ trp: trp, canEscape: !!question.canEscape, canLose: !!question.canLose, moments: question.moments || [], source: 'story', done: function (outcome) { answer(OUTCOMES[outcome] || 'lose'); } });
       return;
     }
     answer(0);
@@ -1049,7 +1050,7 @@ var SagaPlayer = (function () {
     var pres = ER.createPresenter({ art: G.b.art, cache: G.cache, ctx: UI.ctx, w: G.W, h: G.H, snapshot: S, pacing: 'wait', speed: SET.speed, cue: battleCue,
       layout: { partySide: 'right' }, entries: G.ent, bgd: battleBackground(o), wov: wov, ui: { window: G.kit.window, font: G.kit.font, cursor: G.kit.cursor }, seed: seed, icons: statusIcons() });
     var tickRate = num(((G.b.charter.ruleset || {}).battle || {}).tickRate, 30);
-    BT = { o: o, S: S, P: pres, acc: 0, ended: false, auto: SET.autoBattle || !!P.botAuto, menuKey: '', level: 'root', cmd: null, abl: null, tickRate: tickRate, endT: 0, canEscape: o.canEscape !== false, kit: kit };
+    BT = { fired: {}, hold: false, o: o, S: S, P: pres, acc: 0, ended: false, auto: SET.autoBattle || !!P.botAuto, menuKey: '', level: 'root', cmd: null, abl: null, tickRate: tickRate, endT: 0, canEscape: o.canEscape !== false, kit: kit };
     playMusic(troopIsBoss(o.trp) ? 'boss' : 'battle', true);
     live('Battle! ' + S.units.filter(function (u) { return u.side === 'foe'; }).map(function (u) { return u.name; }).join(', '));
   }
@@ -1073,6 +1074,8 @@ var SagaPlayer = (function () {
       return;
     }
     if (!s.P.isIdle()) return;
+    if (s.hold) return;
+    if (battleMoment(s, S0)) return;
     if (S0.awaiting) {
       if (s.auto) { var sug = EB.suggest(S0, null); if (sug && sug.type === 'flee' && !s.canEscape) sug = null; if (sug && battleGive(sug)) return; }
       if (S0.waitMode || S0.sched !== 'atb') { battleMenu(); return; }
@@ -1091,6 +1094,22 @@ var SagaPlayer = (function () {
       var r2 = EB.advance(S0, { type: 'step', ticks: 1 });
       s.S = r2.state; s.P.feed(r2.events || [], r2.state);
     }
+  }
+  // A line the foe says the first time its health falls below a percent the story set. The fight waits while it shows.
+  function battleMoment(s, S0) {
+    var list = s.o.moments;
+    if (!list || !list.length) return false;
+    var foes = S0.units.filter(function (u) { return u.side === 'foe' && u.hp > 0 && u.maxHp > 0; }), pick = foes.filter(function (u) { return u.isBoss; });
+    if (pick.length) foes = pick;
+    var hit = null;
+    list.forEach(function (m, i) {
+      if (hit || s.fired[i]) return;
+      if (foes.some(function (u) { return u.hp / u.maxHp * 100 < m.below; })) hit = { m: m, i: i };
+    });
+    if (!hit) return false;
+    s.fired[hit.i] = 1; s.hold = true; closeOverlay(); s.menuKey = '';
+    showText({ speaker: hit.m.speaker || (foes[0] && foes[0].name) || null, lines: hit.m.lines });
+    return true;
   }
   function endBattle(outcome) {
     var s = BT;
@@ -1973,6 +1992,7 @@ var SagaPlayer = (function () {
   function press(btn) {
     audioUnlock();
     if (UI.veil && !UI.veil.dataset.passive) return;
+    if (P.mode === 'battle' && BT && BT.hold && TXT.cur) { if (btn === 'a' || btn === 'b') advanceText(); return; }
     if (UI.overlay) { overlayPress(btn); return; }
     if (P.mode === 'event') { if (btn === 'a' || btn === 'b') { if (FX.card) { cardKey(); } else if (TXT.cur) advanceText(); } return; }
     if (P.mode === 'field') {
@@ -2301,7 +2321,7 @@ var SagaPlayer = (function () {
     if (FX.fade > 0) { ctx.globalAlpha = clamp(FX.fade, 0, 1); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, G.W, G.H); ctx.globalAlpha = 1; }
     if (FX.card) drawCard(ctx, t);
     if (FX.flash) { var p = FX.flash.t / FX.flash.ms; ctx.globalAlpha = Math.max(0, 0.7 * (1 - p)); ctx.fillStyle = FX.flash.color === 'red' ? '#e03030' : FX.flash.color === 'gold' ? '#f0d070' : '#ffffff'; ctx.fillRect(0, 0, G.W, G.H); ctx.globalAlpha = 1; }
-    if (P.mode === 'event' || (UI.overlay && UI.overlay.keepText)) drawWindowText(ctx, t);
+    if (P.mode === 'event' || (BT && BT.hold) || (UI.overlay && UI.overlay.keepText)) drawWindowText(ctx, t);
   }
 
   // ---------------------------------------------------------------- the loop
