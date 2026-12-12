@@ -250,7 +250,7 @@
     return map;
   }
   function dropsText(m, e) {
-    var d = (e.drops || []).map(function (x) { var n = m.name('itm_', x.item); if (n === x.item) n = m.name('eqp_', x.item); return n + (x.chance != null ? ' (' + Math.round(x.chance * 100) + '%)' : ''); });
+    var d = (e.drops || []).map(function (x) { var n = m.name('itm_', x.item); if (n === x.item) n = m.name('eqp_', x.item); if (n === x.item) n = m.name('mat_', x.item) !== x.item ? m.name('mat_', x.item) + ' (Seed)' : n; return n + (x.chance != null ? ' (' + Math.round(x.chance * 100) + '%)' : ''); });
     var st = (e.steal || []).map(function (x) { var n = m.name('itm_', x.item); if (n === x.item) n = m.name('eqp_', x.item); return n; });
     var out = [];
     if (d.length) out.push('Drops ' + d.join(', '));
