@@ -9,6 +9,9 @@
 //              folder to any static host (GitHub Pages included) and it is a web game. JSZip comes from cdnjs; when it cannot
 //              be reached the same files download one by one instead, as Day 149's game kit does.
 //
+//   a Pi pack  <slug>-retropie.zip holding the one file game.html, install.sh, the Ports launcher <slug>.sh and a README. Run
+//              install.sh on a Raspberry Pi with RetroPie and the game appears under Ports in EmulationStation, played full
+//              screen in Chromium with a game controller (the player reads the Gamepad API). Select plus Start quits.
 // What a game is comes from Day 149's Day 150 contract: the five engine files in load order (render, audio, world, battle,
 // story) and the Final bundle, nothing from any forge, no Kit, no network, no key. The player (player/player.js) is the
 // same file Test Play runs in its frame, so what was tested is what ships.
@@ -262,6 +265,149 @@
   };
 
   // ---------------------------------------------------------------- JSZip, on demand
+  // ---------------------------------------------------------------- the Raspberry Pi pack
+  // Plain ASCII shell with LF line ends, so it runs on the Pi whatever machine built the zip. The launcher and the installer
+  // read only the game's slug and title, both made safe for a shell before they are written.
+  function shSafe(t) { return String(t == null ? '' : t).replace(/[^A-Za-z0-9 ._-]/g, '').replace(/\s+/g, ' ').trim() || 'game'; }
+  function sh(lines) { return lines.join('\n') + '\n'; }
+  B.piLauncher = function (slug, title) {
+    return sh([
+      '#!/bin/bash',
+      '# ' + title + ': RetroPie Ports launcher. Built with Saga Studio (AppADay 150).',
+      '# Plays game.html full screen in Chromium. Hold Select and Start together on the controller to quit.',
+      'GAME="$HOME/RetroPie/roms/ports/' + slug + '/game.html"',
+      'BROWSER="$(command -v chromium-browser || command -v chromium)"',
+      'if [ -z "$BROWSER" ] || [ ! -f "$GAME" ]; then',
+      '  echo "Cannot start ' + title + ': Chromium or game.html is missing. Run install.sh again."',
+      '  sleep 6',
+      '  exit 1',
+      'fi',
+      'FLAGS=(--kiosk --noerrdialogs --disable-infobars --disable-session-crashed-bubble --no-first-run --autoplay-policy=no-user-gesture-required --disable-features=Translate --user-data-dir="$HOME/.config/' + slug + '-chromium")',
+      '# Select plus Start on the first controller ends the game (the joystick device reports buttons 8 and 9).',
+      'python3 - "$GAME" <<\'PY\' &',
+      'import glob, os, struct, subprocess, sys',
+      'pads = sorted(glob.glob("/dev/input/js*"))',
+      'if pads:',
+      '    down = set()',
+      '    with open(pads[0], "rb") as f:',
+      '        while True:',
+      '            ev = f.read(8)',
+      '            if len(ev) < 8:',
+      '                break',
+      '            t, v, kind, n = struct.unpack("IhBB", ev)',
+      '            if kind & 0x7f != 1:',
+      '                continue',
+      '            if v:',
+      '                down.add(n)',
+      '            else:',
+      '                down.discard(n)',
+      '            if 8 in down and 9 in down:',
+      '                subprocess.call(["pkill", "-f", sys.argv[1]])',
+      '                break',
+      'PY',
+      'WATCH=$!',
+      'if [ -n "$DISPLAY" ] || [ -n "$WAYLAND_DISPLAY" ]; then',
+      '  "$BROWSER" "${FLAGS[@]}" "file://$GAME"',
+      'else',
+      '  VT="$(fgconsole 2>/dev/null || echo 1)"',
+      '  xinit "$BROWSER" "${FLAGS[@]}" "file://$GAME" -- :0 -nocursor "vt$VT"',
+      'fi',
+      'kill "$WATCH" 2>/dev/null',
+      'exit 0'
+    ]);
+  };
+  B.piInstaller = function (slug, title) {
+    return sh([
+      '#!/bin/bash',
+      '# Installs ' + title + ' on a Raspberry Pi running RetroPie. Run it from the folder it came in: bash install.sh',
+      'set -e',
+      'HERE="$(cd "$(dirname "$0")" && pwd)"',
+      'PORTS="$HOME/RetroPie/roms/ports"',
+      'if [ ! -d "$HOME/RetroPie" ]; then echo "No RetroPie folder found for this user. Run this as the user that runs EmulationStation."; exit 1; fi',
+      'need=""',
+      'command -v chromium-browser >/dev/null 2>&1 || command -v chromium >/dev/null 2>&1 || need="$need chromium-browser"',
+      'command -v xinit >/dev/null 2>&1 || need="$need xserver-xorg xinit x11-xserver-utils"',
+      'if [ -n "$need" ]; then',
+      '  echo "The game needs:$need"',
+      '  read -r -p "Install them now with apt (needs internet and sudo)? [y/N] " a',
+      '  if [ "$a" = "y" ] || [ "$a" = "Y" ]; then',
+      '    sudo apt-get update',
+      '    sudo apt-get install -y $need || sudo apt-get install -y ${need//chromium-browser/chromium}',
+      '  else',
+      '    echo "Skipped. Install them yourself, then run this script again."',
+      '    exit 1',
+      '  fi',
+      'fi',
+      '# Let a program started from EmulationStation open its own X screen.',
+      'if [ ! -f /etc/X11/Xwrapper.config ] || ! grep -q "^allowed_users=anybody" /etc/X11/Xwrapper.config; then',
+      '  printf "allowed_users=anybody\\nneeds_root_rights=yes\\n" | sudo tee /etc/X11/Xwrapper.config >/dev/null',
+      'fi',
+      'mkdir -p "$PORTS/' + slug + '"',
+      'cp "$HERE/game.html" "$PORTS/' + slug + '/game.html"',
+      'cp "$HERE/' + slug + '.sh" "$PORTS/' + slug + '.sh"',
+      'chmod +x "$PORTS/' + slug + '.sh"',
+      'echo',
+      'echo "Installed. Restart EmulationStation (Start menu, Quit, Restart EmulationStation), then open Ports and choose ' + slug + '."'
+    ]);
+  };
+  B.piReadme = function (o) {
+    return sh([
+      o.title.toUpperCase() + ' ON A RASPBERRY PI (RETROPIE)',
+      '',
+      'This folder was built by Saga Studio (AppADay 150). The game is the single file game.html. It needs no network.',
+      'Bundle hash ' + o.hash,
+      '',
+      'WHAT YOU NEED',
+      'A Raspberry Pi with RetroPie, a USB or Bluetooth game controller that EmulationStation already works with, and internet',
+      'for the first install only (to fetch Chromium). A Pi 3 plays it but loads slowly; a Pi 4 or Pi 5 is comfortable.',
+      '',
+      'INSTALL',
+      '1. Copy this whole folder to the Pi. Easiest is the RetroPie share on your network (\\\\retropie\\ or the Pi\'s IP address),',
+      '   or a USB stick. Put it anywhere, for example in the home folder.',
+      '2. On the Pi open a terminal (Start menu, Quit, Quit to Command Line, or SSH from another computer): ssh pi@<the Pi IP address>',
+      '3. Go to the folder and run the installer:',
+      '     cd ' + o.folder,
+      '     bash install.sh',
+      '   It installs Chromium and a small X server if they are missing (it asks first), puts game.html in',
+      '   ~/RetroPie/roms/ports/' + o.slug + '/ and the launcher ' + o.slug + '.sh in ~/RetroPie/roms/ports/.',
+      '4. Restart EmulationStation: Start menu, Quit, Restart EmulationStation.',
+      '5. Open Ports and start ' + o.slug + '.',
+      '',
+      'PLAYING WITH THE CONTROLLER',
+      'D pad or left stick: move and choose. A (bottom button on most pads): confirm and talk. B (right button): back.',
+      'Start or the top button: the game menu. Hold Select and Start together to quit back to EmulationStation.',
+      'A keyboard works too: arrow keys, Enter, Escape, M. Ctrl+Shift+Q also quits.',
+      '',
+      'IF IT DOES NOT START',
+      '* The screen flashes and returns to the menu: run the launcher by hand to see the message: bash ~/RetroPie/roms/ports/' + o.slug + '.sh',
+      '* "Cannot open display" or "no screens found": run  sudo dpkg-reconfigure x11-common  and choose Anybody, then try again.',
+      '* Chromium is not found: the package is chromium-browser on RetroPie 4.8 and older Raspberry Pi OS, and chromium on newer',
+      '  Raspberry Pi OS. Install whichever your system offers with apt.',
+      '* The controller does nothing in the game but works in EmulationStation: press any button once after the game opens (the',
+      '  browser only sees a controller after its first button press). A pad with an unusual layout may need its buttons checked;',
+      '  the keyboard always works.',
+      '* Slow or choppy on a Pi 3: close other programs, and keep the Pi cool. A Pi 4 or newer is recommended.',
+      '* No sound: set the Pi audio output in raspi-config (System Options, Audio) and check the TV or speaker volume.',
+      '',
+      'REMOVE IT',
+      'Delete ~/RetroPie/roms/ports/' + o.slug + '.sh and the folder ~/RetroPie/roms/ports/' + o.slug + '/ .'
+    ]);
+  };
+  // {folder, name, hash, files [{path, text, mime, exec}], date}: the Raspberry Pi pack.
+  B.buildPi = function (b) {
+    var p = B.prepare(b), slug = shSafe(p.slug).replace(/ /g, '-'), title = shSafe(p.title);
+    var game = B.page({ mode: 'single', title: p.title, hash: p.out.hash, engines: p.engines, player: p.player, bundle: p.out.value });
+    var folder = slug + '-retropie';
+    var files = [
+      { path: 'install.sh', text: B.piInstaller(slug, title), mime: 'text/x-shellscript', exec: true },
+      { path: slug + '.sh', text: B.piLauncher(slug, title), mime: 'text/x-shellscript', exec: true },
+      { path: 'game.html', text: game, mime: 'text/html' },
+      { path: 'README-RETROPIE.txt', text: B.piReadme({ title: title, slug: slug, folder: folder, hash: p.out.hash }), mime: 'text/plain' }
+    ];
+    files.forEach(function (f) { f.name = f.path === 'game.html' ? slug + '-game.html' : f.path === 'README-RETROPIE.txt' ? slug + '-README-RETROPIE.txt' : f.path; });
+    return { folder: folder, name: folder + '.zip', hash: p.out.hash, files: files, date: buildDate(p.bundle) };
+  };
+
   var zipLoad = null;
   B.loadZip = function (ms) {
     if (window.JSZip) return Promise.resolve(window.JSZip);
@@ -286,7 +432,11 @@
     // time of the build), so the same project zips to the same bytes.
     var z = new JSZip(), root = folder.folder + '/';
     z.file(root, null, { dir: true, date: folder.date });
-    folder.files.forEach(function (f) { z.file(root + f.path, f.text, { date: folder.date, createFolders: false }); });
+    folder.files.forEach(function (f) {
+      var o = { date: folder.date, createFolders: false };
+      if (f.exec) o.unixPermissions = 493;
+      z.file(root + f.path, f.text, o);
+    });
     return z.generateAsync({ type: 'blob', mimeType: 'application/zip', compression: 'DEFLATE', compressionOptions: { level: 6 }, platform: 'UNIX' });
   };
 
@@ -333,6 +483,26 @@
     });
   }
 
+  B.downloadPi = function (opts) { return B.ensureChecked().then(function () { return piNow(opts || {}); }); };
+  function piNow(opts) {
+    var f;
+    try { f = B.buildPi(); } catch (e) { Kit.ui.toast(e.message, 'warn', 8000); report('error', { reason: e.message }); return Promise.resolve({ ok: false, reason: e.message }); }
+    return B.loadZip(opts.timeout).then(function (JSZip) {
+      return B.zip(f, JSZip).then(function (blob) {
+        saveBlob(f.name, blob);
+        Kit.ui.toast('Built ' + f.name + ' (' + kb(blob.size) + '). Copy it to the Pi, unzip it and run bash install.sh. The README inside has the steps.', 'ok', 9000);
+        var res = { ok: true, kind: 'pi', name: f.name, bytes: blob.size, hash: f.hash, files: f.files.map(function (x) { return x.path; }) };
+        report('pi', res);
+        return res;
+      });
+    }, function () {
+      Kit.ui.toast('JSZip could not be loaded, so the Raspberry Pi pack cannot be zipped. Try again online.', 'warn', 9000);
+      var res = { ok: false, reason: 'JSZip could not be loaded.' };
+      report('error', { reason: res.reason });
+      return res;
+    });
+  }
+
   // ---------------------------------------------------------------- the Game panel section
   var resultEl = null;
   function paintResult() {
@@ -355,7 +525,8 @@
     var row = U.el('div', 'build-actions');
     var one = U.el('button', 'btn btn-primary', Kit.icon('export') + '<span class="lbl">One HTML file</span>'); one.type = 'button'; one.id = 'btnBuildSingle';
     var zip = U.el('button', 'btn', Kit.icon('export') + '<span class="lbl">Folder as a .zip</span>'); zip.type = 'button'; zip.id = 'btnBuildZip';
-    [[one, B.downloadSingle, 'One file that opens in any browser, from disk or a web host.'], [zip, B.downloadZip, 'index.html, the five engine files, bundle.json, the story manifest and a README, ready for a web host.']].forEach(function (x) {
+    var pi = U.el('button', 'btn', Kit.icon('export') + '<span class="lbl">Raspberry Pi (RetroPie)</span>'); pi.type = 'button'; pi.id = 'btnBuildPi';
+    [[one, B.downloadSingle, 'One file that opens in any browser, from disk or a web host.'], [pi, B.downloadPi, 'A .zip for a Raspberry Pi running RetroPie: the game, an installer, a Ports launcher and step by step instructions.'], [zip, B.downloadZip, 'index.html, the five engine files, bundle.json, the story manifest and a README, ready for a web host.']].forEach(function (x) {
       var btn = x[0];
       if (why) { btn.setAttribute('aria-disabled', 'true'); btn.title = why; } else btn.title = x[2];
       btn.addEventListener('click', function () {
