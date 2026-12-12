@@ -243,6 +243,29 @@ function scripts(html) { return [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/s
     check('folder: bundle.json is the project with its content hash', zb.kit.contentHash === zmem.hash);
     const zsc = scripts(Z['index.html']);
     check('folder: index.html loads the five engines from beside it in order, then the inline bundle and player.js', J(zsc.slice(0, 5).map((s) => (/src="([^"]+)"/.exec(s.attrs) || [])[1])) === J(KIT) && J(JSON.parse(zsc[5].text)) === J(zb) && zsc[6].text.replace(/^\n/, '') === pjs);
+    // ---------------------------------------------------------------- 6b. the Raspberry Pi pack
+    const piP = page.waitForEvent('download', { timeout: 120000 });
+    await page.click('#btnBuildPi');
+    const pdl = await piP;
+    const pfile = path.join(BUILT, pdl.suggestedFilename());
+    await pdl.saveAs(pfile);
+    const pzip = await JSZip.loadAsync(fs.readFileSync(pfile));
+    const pnames = Object.keys(pzip.files).filter((n) => !pzip.files[n].dir).map((n) => n.slice(n.indexOf('/') + 1)).sort();
+    check('pi: Raspberry Pi (RetroPie) downloads <slug>-retropie.zip', pdl.suggestedFilename() === zmem.slug + '-retropie.zip', pdl.suggestedFilename());
+    check('pi: the pack holds game.html, install.sh, the launcher and the README', J(pnames) === J(['README-RETROPIE.txt', 'game.html', 'install.sh', zmem.slug + '.sh'].sort()), pnames);
+    const P = {};
+    for (const n of Object.keys(pzip.files).filter((x) => !pzip.files[x].dir)) P[n.slice(n.indexOf('/') + 1)] = await pzip.file(n).async('string');
+    check('pi: game.html is exactly the one file Build game writes', P['game.html'] === (await page.evaluate(() => Studio.build.buildSingle().text)));
+    check('pi: both scripts are ASCII with LF line ends and the zip marks them executable', ['install.sh', zmem.slug + '.sh'].every((f) => !/[^\x00-\x7f]/.test(P[f]) && P[f].indexOf('\r') < 0 && P[f].indexOf('#!/bin/bash') === 0 && (pzip.file(zmem.slug + '-retropie/' + f).unixPermissions & 0o111) === 0o111));
+    for (const f of ['install.sh', zmem.slug + '.sh']) {
+      const tmp = path.join(BUILT, 'pi-' + f);
+      fs.writeFileSync(tmp, P[f]);
+      let okSyntax = true, why = '';
+      try { require('child_process').execFileSync('bash', ['-n', tmp], { stdio: 'pipe' }); } catch (e) { okSyntax = false; why = String(e.stderr || e); }
+      check('pi: bash accepts ' + f + ' (bash -n)', okSyntax, why);
+    }
+    check('pi: the launcher points at the folder the installer makes, and the installer copies both files there', P[zmem.slug + '.sh'].indexOf('roms/ports/' + zmem.slug + '/game.html') > 0 && P['install.sh'].indexOf('$PORTS/' + zmem.slug + '/game.html') > 0 && P['install.sh'].indexOf('$PORTS/' + zmem.slug + '.sh') > 0);
+    check('pi: the README names the install steps, the quit chord and the bundle hash', /bash install\.sh/.test(P['README-RETROPIE.txt']) && /Select and Start/.test(P['README-RETROPIE.txt']) && P['README-RETROPIE.txt'].indexOf(zmem.hash) > 0 && !/[^\x00-\x7f]/.test(P['README-RETROPIE.txt']));
     const zman = JSON.parse(Z[zmem.slug + '-story-manifest.json']);
     check('folder: the manifest is Day 149\'s, for this bundle hash, with the Day 150 contract and nothing unresolved', zman.bundleHash === zmem.hash && zman.day150 && zman.day150.contract === 1 && !zman.unresolved.length && J(zman.day150.loadOrder) === J(KIT));
     check('folder: the README names every file and the bundle hash, in ASCII', ['index.html', 'bundle.json'].concat(KIT).every((f) => Z['README.md'].indexOf(f) > 0) && Z['README.md'].indexOf(zmem.hash) > 0 && !/[^\x00-\x7f]/.test(Z['README.md']));
@@ -289,9 +312,9 @@ function scripts(html) { return [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/s
       await showGame(L.page);
       await L.page.evaluate(() => { const s = document.getElementById('buildPanel'); if (s) s.scrollIntoView(); });
       const m = await L.page.evaluate(() => {
-        const bs = ['btnBuildSingle', 'btnBuildZip'].map((id) => document.getElementById(id).getBoundingClientRect());
+        const bs = ['btnBuildSingle', 'btnBuildPi', 'btnBuildZip'].map((id) => document.getElementById(id).getBoundingClientRect());
         const se = document.scrollingElement;
-        const lw = ['btnBuildSingle', 'btnBuildZip'].map((id) => Math.round(document.querySelector('#' + id + ' .lbl').getBoundingClientRect().width));
+        const lw = ['btnBuildSingle', 'btnBuildPi', 'btnBuildZip'].map((id) => Math.round(document.querySelector('#' + id + ' .lbl').getBoundingClientRect().width));
         return { lw, h: bs.map((r) => Math.round(r.height)), w: bs.map((r) => Math.round(r.width)), right: Math.max.apply(null, bs.map((r) => r.right)), sw: se.scrollWidth, iw: window.innerWidth };
       });
       check('layout ' + vp.width + ': both Build buttons are at least 44 px tall and inside the screen', m.h.every((h) => h >= 44) && m.right <= m.iw, m);

@@ -969,6 +969,7 @@ Press **Build game** and choose how you want to receive it.
 | Choice | What you get | Best for |
 | --- | --- | --- |
 | One HTML file | A single file that holds the whole game. Open it in a browser and play. | Sending to a friend, or putting on a web page. |
+| Raspberry Pi (RetroPie) | A zip holding the game, an installer, a launcher for the Ports menu, and a README with the steps. | Playing on a TV with a game controller, on a Raspberry Pi that runs RetroPie. |
 | Folder as a .zip | The same game as a folder of files, zipped. | Hosting on a website where you want separate files. |
 
 ### What the finished game plays like
@@ -983,6 +984,24 @@ The game runs in any modern browser, on a computer or a phone.
 | Menu | M |
 
 On a phone, the touch controls from the Interface tab appear on screen. The menu has **Status**, **Equip and Materia**, **Items**, **Journal**, **Airship**, **Save**, and **Settings**. The game saves automatically and also offers three save slots. Up to four party members fight at once.
+
+Players can choose the screen shape for themselves in the game **Settings**. **Classic** is the size you set in the Charter. **Widescreen (16:9)** keeps the same height and widens the view, so the map shows more to the sides and the menus and battles stretch to fit. The choice is remembered on that device. A Charter that is already widescreen is left as it is.
+
+A game controller also works on a computer. Plug one in, press any button once, and the d pad or left stick moves, A confirms, B goes back, and Start opens the menu.
+
+### Playing on a Raspberry Pi with RetroPie
+
+The finished game can run on a Raspberry Pi set up with RetroPie, so it sits in the same EmulationStation menu as your other games and plays on the TV with a controller. It runs full screen in the Chromium browser, so the Pi needs a little extra software, which the installer fetches for you. A Raspberry Pi 4 or 5 is comfortable. A Pi 3 plays it but loads slowly.
+
+1. On the Game stage, press **Raspberry Pi (RetroPie)**. Your browser downloads a zip named after your game, ending in retropie.
+2. Unzip it on your computer. You will see **game.html**, **install.sh**, a launcher ending in **.sh**, and **README-RETROPIE.txt**.
+3. Copy the whole folder to the Pi. The easiest ways are the RetroPie network share (open the Pi by name or by its IP address from the file manager on your computer) or a USB stick.
+4. Open a terminal on the Pi. You can do this at the Pi itself (Start menu, Quit, Quit to Command Line) or from your computer with SSH, for example ssh pi@192.168.1.50, using the address of your own Pi.
+5. Go into the folder and run the installer: **cd** into the folder, then **bash install.sh**. If Chromium and a small display server are missing, it offers to install them with apt. Answer y. This is the only step that needs the internet.
+6. Restart EmulationStation (Start menu, Quit, Restart EmulationStation). Open **Ports** and start your game.
+7. Play with the controller. D pad or left stick moves, A confirms, B goes back, Start opens the menu. Hold **Select and Start together** to quit back to EmulationStation.
+
+> **If the game does not start.** Run the launcher by hand to see its message: bash ~/RetroPie/roms/ports/your-game.sh. A message about no screens or an X server means running sudo dpkg-reconfigure x11-common and choosing Anybody. If the controller seems dead, press any button once after the game opens, because a browser only notices a controller after its first press. The README inside the zip lists these fixes and how to remove the game again.
 
 ### Sharing your game
 

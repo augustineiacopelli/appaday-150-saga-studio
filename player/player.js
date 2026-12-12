@@ -89,6 +89,7 @@ var SagaPlayer = (function () {
     G.game = H.load(b);
     var sp = (b.charter && b.charter.specs) || {}, r = sp.resolution || {};
     G.W = clamp(Math.round(num(Number(r.w), 256)), 160, 640); G.H = clamp(Math.round(num(Number(r.h), 224)), 120, 480);
+    G.baseW = G.W; G.baseH = G.H;
     var T = Math.round(Number(sp.tileSize)); G.T = isFinite(T) ? clamp(T, 4, 128) : 16;
     G.u = Math.max(1, Math.round(G.T / 16));
     var master = artList('pal_').filter(function (p) { return p.kind === 'master'; })[0];
@@ -1817,7 +1818,7 @@ var SagaPlayer = (function () {
   }
 
   // ---------------------------------------------------------------- settings
-  var SET = { music: 0.7, sfxVol: 0.8, muted: false, text: 'normal', pad: 'auto', encounters: true, speed: 1, autoBattle: false };
+  var SET = { music: 0.7, sfxVol: 0.8, muted: false, text: 'normal', pad: 'auto', encounters: true, speed: 1, autoBattle: false, screen: 'classic' };
   var SET_KEY = 'saga150:settings';
   function loadSettings() { try { var s = JSON.parse(load(SET_KEY) || 'null'); if (isObj(s)) keys(SET).forEach(function (k) { if (s[k] !== undefined && typeof s[k] === typeof SET[k]) SET[k] = s[k]; }); } catch (e) { /* defaults */ } }
   function saveSettings() { store(SET_KEY, JSON.stringify(SET)); if (AU.a) AU.a.setVolume({ music: SET.music, sfx: SET.sfxVol, muted: SET.muted }); layout(); }
@@ -1835,7 +1836,7 @@ var SagaPlayer = (function () {
       lab.appendChild(el('span', '', label));
       opts.forEach(function (o) { s.appendChild(new Option(o[1], String(o[0]))); });
       s.value = String(SET[k]);
-      s.addEventListener('change', function () { var v = s.value; SET[k] = typeof SET[k] === 'boolean' ? v === 'true' : typeof SET[k] === 'number' ? Number(v) : v; saveSettings(); });
+      s.addEventListener('change', function () { var v = s.value; SET[k] = typeof SET[k] === 'boolean' ? v === 'true' : typeof SET[k] === 'number' ? Number(v) : v; saveSettings(); if (k === 'screen') setupCanvas(); });
       lab.appendChild(s); return lab;
     }
     pn.body.appendChild(range('Music volume', 'music'));
@@ -1844,6 +1845,7 @@ var SagaPlayer = (function () {
     pn.body.appendChild(pick('Text speed', 'text', [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast'], ['instant', 'Instant']]));
     pn.body.appendChild(pick('Battle speed', 'speed', [[0.75, 'Calm'], [1, 'Normal'], [1.5, 'Quick'], [2, 'Fastest']]));
     pn.body.appendChild(pick('Random battles', 'encounters', [[true, 'On'], [false, 'Off (story only)']]));
+    pn.body.appendChild(pick('Screen shape', 'screen', [['classic', 'Classic'], ['wide', 'Widescreen (16:9)']]));
     pn.body.appendChild(pick('Touch controls', 'pad', [['auto', 'Automatic'], ['on', 'Always show'], ['off', 'Hide']]));
     pn.body.appendChild(el('p', 'sg-note', 'Keyboard: arrows or WASD to move, Enter, Space, or Z to confirm, Escape or X to cancel, M for the menu.'));
     openOverlay(pn.win, { kind: 'menu', back: back });
@@ -1877,7 +1879,16 @@ var SagaPlayer = (function () {
     host.appendChild(root);
     UI.root = root; UI.stage = stage; UI.cv = cv; UI.layer = layer; UI.toast = toastEl; UI.live = liveEl; UI.file = file; UI.pad = pad; UI.padCv = padCv; UI.keys = keysEl; UI.main = main;
   }
+  // The player's own screen shape. Classic is the size the Charter set; Widescreen keeps its height and widens the view to
+  // 16:9 (the map shows more to the sides, menus and battles stretch to fit). A Charter already that wide is left alone.
+  function applyScreen() {
+    var bw = G.baseW || G.W, bh = G.baseH || G.H;
+    G.baseW = bw; G.baseH = bh;
+    G.H = bh;
+    G.W = SET.screen === 'wide' && bw / bh < 1.7 ? clamp(Math.round(bh * 16 / 9 / 2) * 2, 160, 640) : bw;
+  }
   function setupCanvas() {
+    applyScreen();
     UI.cv.width = G.W; UI.cv.height = G.H;
     UI.ctx = UI.cv.getContext('2d');
     if (UI.ctx) UI.ctx.imageSmoothingEnabled = false;
@@ -1984,10 +1995,35 @@ var SagaPlayer = (function () {
   function unveil() { if (UI.veil) { detach(UI.veil); UI.veil = null; } }
 
   // ---------------------------------------------------------------- input: keyboard, touch controller, stage pointer
-  var IN = { keyHeld: null, padHeld: null, ptrHeld: null };
+  var IN = { keyHeld: null, padHeld: null, ptrHeld: null, gpHeld: null };
   var KEYS = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', w: 'up', s: 'down', a: 'left', d: 'right', W: 'up', S: 'down', A: 'left', D: 'right' };
   var BTN = { Enter: 'a', ' ': 'a', z: 'a', Z: 'a', Escape: 'b', x: 'b', X: 'b', Backspace: 'b', m: 'menu', M: 'menu' };
-  function held() { return IN.keyHeld || IN.padHeld || IN.ptrHeld || (P.autopilot ? P.autopilot.dir : null); }
+  // A game controller: the d pad or the left stick walks and moves menus, A confirms, B backs out, Start or Y opens the menu.
+  // Pads with the standard layout are read by button index; others fall back to the first two axes and the same buttons.
+  var GP = { dir: null, held: {}, nextRepeat: 0, seen: false };
+  function pollPad(dt) {
+    var list = [];
+    try { list = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { list = []; }
+    var pad = null, i;
+    for (i = 0; i < (list ? list.length : 0); i++) if (list[i] && list[i].connected) { pad = list[i]; break; }
+    if (!pad) { GP.dir = null; GP.held = {}; IN.gpHeld = null; return; }
+    var b = function (n) { return !!(pad.buttons[n] && (pad.buttons[n].pressed || pad.buttons[n].value > 0.6)); };
+    var ax = pad.axes[0] || 0, ay = pad.axes[1] || 0, dir = null;
+    if (b(12) || ay < -0.55) dir = 'up'; else if (b(13) || ay > 0.55) dir = 'down'; else if (b(14) || ax < -0.55) dir = 'left'; else if (b(15) || ax > 0.55) dir = 'right';
+    var btn = { a: b(0), b: b(1), menu: b(9) || b(3) };
+    keys(btn).forEach(function (k) {
+      if (btn[k] && !GP.held[k]) { audioUnlock(); press(k); }
+      GP.held[k] = btn[k];
+    });
+    var field = P.mode === 'field' && !UI.overlay;
+    IN.gpHeld = field ? dir : null;
+    if (field) { GP.dir = dir; GP.nextRepeat = 0; return; }
+    if (dir) {
+      if (dir !== GP.dir) { GP.dir = dir; GP.nextRepeat = 380; audioUnlock(); press(dir); }
+      else { GP.nextRepeat -= dt; if (GP.nextRepeat <= 0) { GP.nextRepeat = 130; press(dir); } }
+    } else GP.dir = null;
+  }
+  function held() { return IN.keyHeld || IN.gpHeld || IN.padHeld || IN.ptrHeld || (P.autopilot ? P.autopilot.dir : null); }
   function stopWalking() { IN.keyHeld = null; IN.padHeld = null; IN.ptrHeld = null; if (P.autopilot) P.autopilot = null; }
   function press(btn) {
     audioUnlock();
@@ -2371,6 +2407,7 @@ var SagaPlayer = (function () {
     if (!LOOP.paused) {
       var dt = LOOP.last ? Math.max(0, Math.min(100, ts - LOOP.last)) : 16;
       LOOP.last = ts;
+      pollPad(dt);
       update(dt);
       draw(LOOP.t);
     }
