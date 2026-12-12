@@ -29,7 +29,7 @@
    "file": "engines/engine-story.js",
    "global": "ENGINE_STORY",
    "owner": "149",
-   "sha256": "0428b9144ee4b81d2c5bbc18ac110170247552b178486a88627a2908099f674e"
+   "sha256": "4807719d929b77dd0b871a16532cdd47acbd3405628ec3772fa386dc18eebb04"
   }
  ],
  "files": [
@@ -485,8 +485,8 @@
    "path": "forge/149/story-events.js",
    "owner": "149",
    "from": "src/story-events.js",
-   "bytes": 75913,
-   "sha256": "19f278a53b49ac4056287f493c4c02da12bcd774af75bd9090363b604282d203"
+   "bytes": 76271,
+   "sha256": "2cfa1a8bdffe65d913dcd3abb073d00c8479adfa955a0530603dcb844953f673"
   },
   {
    "path": "forge/149/story-scenes.js",
@@ -548,8 +548,8 @@
    "path": "forge/149/ws-events.js",
    "owner": "149",
    "from": "src/ws-events.js",
-   "bytes": 48703,
-   "sha256": "c5ab4df285c8f918b22cc2873c30b7fa2f708c065605336a15ae420d7201d163"
+   "bytes": 50192,
+   "sha256": "005e3eceb6c124ba0fa14ebcb15c40459ee0cade50aae0585438d26078923ca4"
   },
   {
    "path": "forge/149/ws-scenes.js",
@@ -660,8 +660,8 @@
    "path": "engines/engine-story.js",
    "owner": "149",
    "from": "repository root engine-story.js",
-   "bytes": 145705,
-   "sha256": "0428b9144ee4b81d2c5bbc18ac110170247552b178486a88627a2908099f674e"
+   "bytes": 147977,
+   "sha256": "4807719d929b77dd0b871a16532cdd47acbd3405628ec3772fa386dc18eebb04"
   },
   {
    "path": "core/styles.js",
@@ -674,15 +674,15 @@
    "path": "core/engine-text.js",
    "owner": "derived",
    "from": "the five engine files as strings, plus the ENGINE:BATTLE fence text Kit.engine.source() returns",
-   "bytes": 743291,
-   "sha256": "bcd3a673574ff184be5a195efcd3275d3da42bba664a400ec9f76fa7b7a61b7f"
+   "bytes": 745589,
+   "sha256": "2552246ea50bf498e95200574d10b421a2950142d17bf96eb5f2627d5043c31e"
   },
   {
    "path": "core/player-text.js",
    "owner": "derived",
    "from": "player/player.js and player/player.css as strings with their sha256, for Build game",
-   "bytes": 187440,
-   "sha256": "13a8e3e23125dbbafa813604fa810e9ac5c57efe0ec27e0a90685f0c7a3ed5a4"
+   "bytes": 188617,
+   "sha256": "3ff56cc7ef3ba91c78fdf98e324b9eb9f0adfa94787ecc00d5b6625e39444e32"
   }
  ]
 }
