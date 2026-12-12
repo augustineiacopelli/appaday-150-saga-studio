@@ -150,6 +150,22 @@ World map. The main menu has a World map screen with the party in gold, reachabl
 
 Run order for engine changes: Day 146 first, then `node build.js --revendor` in Day 149, then `node vendor.js` here and put forge/147/ws-motion.js back with git checkout (its drift is a known failure).
 
+## Later additions
+
+Vehicles and chests. Dungeon grants give the ship and the airship, chests hold gil or a consumable, and the route planner reaches a person across a counter, table or altar.
+
+Field marks. The boss shows on the field in its family sprite while alive, a gold key mark sits over the key chest, a pale star over the seal chest, and a padlock on locked doors. `SagaPlayer.debug.giveKey` is a test helper.
+
+Boss speeches. The player pauses a fight when a foe's health crosses a `moments` threshold from Day 149, then shows the lines.
+
+Controllers and screen shape. The player reads a gamepad (D pad or left stick to move, button 0 as A, button 1 as B, Start or Y for the menu). Settings has a Screen shape choice, Classic or Widescreen (16:9). Widescreen widens the view from the Charter's 4:3 only when the Charter ratio is under 1.7.
+
+Raspberry Pi. Build game has a Raspberry Pi (RetroPie) button that writes `<slug>-retropie.zip`: `install.sh`, a launcher for the Ports menu that runs Chromium in kiosk mode, the game, and a README with the steps. Holding Select and Start quits. The Creator's Guide has the install walkthrough. It has not been tested on real Pi hardware yet.
+
+Game Guide. `core/gameguide.js` writes a player's guide from the project: overview with a spoiler warning, controls, basics, party, a chapter by chapter walkthrough, bosses, bestiary, items, Seeds and magic, shops, side quests, rumors, endings, tips and glossary. Two buttons under Build game, Game Guide (HTML) and Game Guide (Markdown), need no Final stages. `node test/guide.js <bundle.json>` checks the output. Sections for parts a project lacks are left out.
+
+Known: `test/phase6.js` has failures that predate these changes (the ws-motion vendor drift and a stale Day 148 fixture).
+
 ## Phase 7: tests, layout, ship
 
 Four more suites hold the whole thing together. Run phase6.js first: the two that read built games read the files it writes.
