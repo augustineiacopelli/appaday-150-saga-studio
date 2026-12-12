@@ -970,6 +970,7 @@ Press **Build game** and choose how you want to receive it.
 | --- | --- | --- |
 | One HTML file | A single file that holds the whole game. Open it in a browser and play. | Sending to a friend, or putting on a web page. |
 | Raspberry Pi (RetroPie) | A zip holding the game, an installer, a launcher for the Ports menu, and a README with the steps. | Playing on a TV with a game controller, on a Raspberry Pi that runs RetroPie. |
+| Game Guide (HTML or Markdown) | A player guide written from your project: controls, party, walkthrough chapter by chapter, every boss and enemy with weaknesses, items, shops, side quests, rumors and endings. It spoils the story and needs no Final stages. | Handing players a strategy guide, or printing one. |
 | Folder as a .zip | The same game as a folder of files, zipped. | Hosting on a website where you want separate files. |
 
 ### What the finished game plays like
