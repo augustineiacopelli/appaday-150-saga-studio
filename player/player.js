@@ -202,7 +202,7 @@ var SagaPlayer = (function () {
   var P = { st: null, shell: null, mode: 'boot', walker: null, actors: {}, faults: [], played: [] };
   function freshShell() {
     var s = WD.owRec && Array.isArray(WD.owRec.start) ? WD.owRec.start : [0, 0];
-    return { map: WD.owRec ? WD.owRec.id : null, x: s[0], y: s[1], dir: 'down', opened: {}, keys: {}, purse: { gil: 0, loot: {} }, exp: {}, gear: {}, vitals: {}, steps: 0, playMs: 0, safe: 6, veh: { on: null, ship: null, airship: null } };
+    return { map: WD.owRec ? WD.owRec.id : null, x: s[0], y: s[1], dir: 'down', opened: {}, keys: {}, purse: { gil: 0, loot: {}, seeds: {} }, exp: {}, gear: {}, vitals: {}, steps: 0, playMs: 0, safe: 6, veh: { on: null, ship: null, airship: null } };
   }
 
   // ---------------------------------------------------------------- the walker (Day 147 WS:PLAYTEST createWalker)
@@ -881,6 +881,7 @@ var SagaPlayer = (function () {
   function ownedMateria(chId) {
     var at = G.chIdx[chId] != null ? G.chIdx[chId] : 0, seen = {}, out = [];
     G.chapters.forEach(function (c, i) { if (i > at) return; var e = epsFor(c.id); (e && e.materiaSet || []).forEach(function (m) { if (!seen[m] && rulesRec(m)) { seen[m] = 1; out.push(m); } }); });
+    keys(P && P.shell && P.shell.purse && P.shell.purse.seeds || {}).forEach(function (m) { if (!seen[m] && rulesRec(m)) { seen[m] = 1; out.push(m); } });
     return out;
   }
   function gearChoices(slot, chr) {
@@ -933,8 +934,13 @@ var SagaPlayer = (function () {
     (t && t.members || []).forEach(function (m, mi) {
       var e = rulesRec(m.enm);
       (e && e.drops || []).forEach(function (d, di) {
-        if (!d || !/^itm_/.test(d.item || '') || !rulesRec(d.item)) return;
+        if (!d || !/^(itm|mat)_/.test(d.item || '') || !rulesRec(d.item)) return;
         if (hash32(G.slug + '|drop|' + n + '|' + P.shell.steps + '|' + mi + '|' + di) % 10000 < Math.round(num(d.chance, 0) * 10000)) {
+          if (/^mat_/.test(d.item)) {
+            P.shell.purse.seeds = P.shell.purse.seeds || {};
+            if (P.shell.purse.seeds[d.item] || ownedMateria(P.st.chapter).indexOf(d.item) >= 0) return;
+            P.shell.purse.seeds[d.item] = 1; got.push(nameOf(d.item) + ' (Seed)'); return;
+          }
           P.shell.purse.loot[d.item] = num(P.shell.purse.loot[d.item], 0) + 1; got.push(nameOf(d.item));
         }
       });
@@ -1120,14 +1126,14 @@ var SagaPlayer = (function () {
     spendPack(res, s.kit || {});
     if (outcome === 'win' || outcome === 'flee') takeVitals(res);
     var aw = outcome === 'win' ? awardExp(res) : { total: 0, ups: [] };
-    if (o.source === 'encounter') {
+    if (o.source === 'encounter' || o.source === 'story') {
       if (outcome === 'win') {
         var gil = 0, t = rulesRec(o.trp);
         (t && t.members || []).forEach(function (m) { var e = rulesRec(m.enm); gil += e ? num(e.gil, 0) : 0; });
         var found = rollDrops(o.trp);
         if (gil) P.shell.purse.gil += gil;
         if (gil || aw.total || found.length) toast('Victory!' + (gil ? ' ' + gil + ' gil.' : '') + (aw.total && levelingMode() === 'exp' ? ' ' + aw.total + ' EXP.' : '') + (found.length ? ' Found ' + tally(found) + '.' : ''));
-        P.shell.safe = 8;
+        if (o.source === 'encounter') P.shell.safe = 8;
       }
     }
     P.mode = 'event';
