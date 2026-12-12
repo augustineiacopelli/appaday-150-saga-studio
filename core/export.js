@@ -537,6 +537,7 @@
       row.appendChild(btn);
     });
     sec.appendChild(row);
+    if (Studio.guide && Studio.guide.addButtons) Studio.guide.addButtons(sec);
     resultEl = U.el('p', 'build-result');
     resultEl.setAttribute('aria-live', 'polite');
     sec.appendChild(resultEl);
