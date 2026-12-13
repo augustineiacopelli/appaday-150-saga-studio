@@ -612,7 +612,7 @@ var SagaPlayer = (function () {
       case 'questStage':
         if (e.changed) toast(e.fail ? 'Quest failed.' : e.done ? 'Quest complete: ' + (e.label || nameOf(e.qst)) : 'Quest: ' + (e.label || nameOf(e.qst)));
         nextEffect(); return;
-      case 'giveItem': toast('Received ' + nameOf(e.itm) + (e.qty > 1 ? ' x' + e.qty : '') + '.'); sfx('ui', 'confirm'); nextEffect(); return;
+      case 'giveItem': toast('Received ' + nameOf(e.itm) + (/^mat_/.test(e.itm) ? ' (Seed)' : '') + (e.qty > 1 ? ' x' + e.qty : '') + '.'); sfx('ui', 'confirm'); nextEffect(); return;
       case 'takeItem': toast('Handed over ' + nameOf(e.itm) + '.'); nextEffect(); return;
       case 'gil': if (e.by) toast((e.by > 0 ? 'Received ' : 'Paid ') + Math.abs(e.by) + ' gil.'); nextEffect(); return;
       case 'party': toast(nameOf(e.chr) + (e.act === 'leave' ? ' leaves the party.' : ' joins the party.')); P.statusMemo = null; nextEffect(); return;
@@ -883,6 +883,8 @@ var SagaPlayer = (function () {
     var at = G.chIdx[chId] != null ? G.chIdx[chId] : 0, seen = {}, out = [];
     G.chapters.forEach(function (c, i) { if (i > at) return; var e = epsFor(c.id); (e && e.materiaSet || []).forEach(function (m) { if (!seen[m] && rulesRec(m)) { seen[m] = 1; out.push(m); } }); });
     keys(P && P.shell && P.shell.purse && P.shell.purse.seeds || {}).forEach(function (m) { if (!seen[m] && rulesRec(m)) { seen[m] = 1; out.push(m); } });
+    // A Seed a quest hands over (a giveItem of a mat_) lives in the story state's items.
+    keys(P && P.st && P.st.items || {}).forEach(function (m) { if (/^mat_/.test(m) && num(P.st.items[m], 0) > 0 && !seen[m] && rulesRec(m)) { seen[m] = 1; out.push(m); } });
     return out;
   }
   function gearChoices(slot, chr) {
@@ -906,7 +908,7 @@ var SagaPlayer = (function () {
   // The pack: what the story handed over plus what battles dropped. Only consumables with an effect matter to a battle.
   function packCounts() {
     var out = {};
-    keys(P.st.items || {}).forEach(function (id) { var q = num(P.st.items[id], 0); if (q > 0) out[id] = (out[id] || 0) + q; });
+    keys(P.st.items || {}).forEach(function (id) { var q = num(P.st.items[id], 0); if (q > 0 && !/^mat_/.test(id)) out[id] = (out[id] || 0) + q; });
     keys(P.shell.purse.loot || {}).forEach(function (id) { var q = num(P.shell.purse.loot[id], 0); if (q > 0) out[id] = (out[id] || 0) + q; });
     return out;
   }
