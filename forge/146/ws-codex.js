@@ -124,6 +124,9 @@
         fd('sta', 'Status', 'ref', { required: true, refPrefix: 'sta_' }),
         fd('chance', 'Chance', 'num', { min: 0, max: 1, help: 'Zero to one.' })
       ] }),
+      fd('restores', 'Restores', 'enum', { values: ['hp', 'mp', 'both'], help: 'Heal kind only. What the heal gives back: hit points (the default), magic points (an ether or a tonic), or both. The same formula and power set the amount.' }),
+      fd('restoreFull', 'Full restore', 'bool', { help: 'Heal kind only. Ignores power and brings the target all the way up to its maximum. Use it with Restores set to Both and the scope set to All allies for a tent or an inn bed.' }),
+      fd('fieldOnly', 'Field only', 'bool', { help: 'An item with this on cannot be used in a battle, only from the menu on the field. A tent is the usual example.' }),
       fd('revive', 'Revives', 'bool', { help: 'Heal kind only. Brings a fallen ally back with the healed amount of HP. Use it for a Phoenix Down item or a Raise spell.' }),
       fd('range', 'Range', 'int', { min: 0, max: 20, help: 'Optional tactics seam.' }),
       fd('area', 'Area', 'int', { min: 0, max: 10, help: 'Optional tactics seam.' }),

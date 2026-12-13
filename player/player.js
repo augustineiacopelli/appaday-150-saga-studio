@@ -468,6 +468,7 @@ var SagaPlayer = (function () {
     var w = P.walker;
     P.actors[npc.id] = P.actors[npc.id] || {};
     P.actors[npc.id].dir = OPPOSITE[w.dir];
+    noteTalk(npc.id);
     var mv = talkMove(npc.id), shop = isShopkeeper(npc) ? shopFor(npc) : null;
     if (shop) { var open = function () { shopMenu(shop, npc, 'buy'); }; if (mv) play(mv, open); else sayLocal(npc.id, ['Welcome! Have a look at what I have.'], open); return; }
     if (npc.role === 'innkeeper') { if (mv) play(mv, function () { innFlow(npc, true); }); else innFlow(npc); return; }
@@ -929,6 +930,24 @@ var SagaPlayer = (function () {
     if (!res || !isObj(res.inventory)) return;
     keys(before).forEach(function (id) { var used = before[id] - num(res.inventory[id], 0); if (used > 0) packTake(id, used); });
   }
+  // Quest objectives (ENGINE_STORY.objectives): wins and talks are counted toward open quests, and a troop that is a quest's
+  // item source may drop the item while that quest is open. The counts live in story flags, so saves keep them.
+  function noteTalk(npc) {
+    try { var hit = ES.objectives.record(P.st, G.game.idx, { type: 'talk', npc: npc }); if (hit.length) toast('Quest progress: ' + nameOf(hit[0]) + '.'); } catch (e) { /* no objectives */ }
+  }
+  function noteWin(trp) {
+    var out = { items: [], quests: [] };
+    try {
+      out.quests = ES.objectives.record(P.st, G.game.idx, { type: 'defeat', trp: trp });
+      ES.objectives.drops(P.st, G.game.idx, trp, function () { return (hash32(G.slug + '|qdrop|' + (P.battles || 0) + '|' + trp + '|' + P.shell.steps + '|' + (P.qroll = (P.qroll || 0) + 1)) % 100000) / 100000; })
+        .forEach(function (d) { out.items.push(nameOf(d.itm)); if (out.quests.indexOf(d.qst) < 0) out.quests.push(d.qst); });
+    } catch (e) { /* no objectives */ }
+    return out;
+  }
+  function objectiveText(p) {
+    var label = p.type === 'defeat' ? 'Defeat ' + nameOf(p.ref) : p.type === 'collect' ? 'Bring ' + nameOf(p.ref) : 'Speak with ' + nameOf(p.ref);
+    return label + (p.need > 1 ? ' (' + p.have + ' / ' + p.need + ')' : p.done ? ' (done)' : '');
+  }
   function rollDrops(trp) {
     var t = rulesRec(trp), got = [], n = P.battles || 0;
     (t && t.members || []).forEach(function (m, mi) {
@@ -1028,7 +1047,7 @@ var SagaPlayer = (function () {
     if (!a) return r && r.name ? r.name : '';
     var side = a.targeting && a.targeting.side, all = a.targeting && a.targeting.scope === 'all';
     var who = side === 'self' ? 'the user' : side === 'ally' ? (all ? 'all allies' : 'one ally') : side === 'any' ? (all ? 'everyone' : 'any one') : (all ? 'all foes' : 'one foe');
-    var what = a.revive ? 'Revives ' + who + '.' : a.kind === 'heal' ? 'Restores HP to ' + who + '.' : a.kind === 'status' ? 'Affects ' + who + '.' : (a.kind === 'magic' || a.kind === 'summon' ? 'Magic damage to ' : 'Damage to ') + who + '.';
+    var what = a.revive ? 'Revives ' + who + '.' : a.kind === 'heal' ? (a.restoreFull ? 'Fully restores ' : 'Restores ') + (a.restores === 'mp' ? 'MP' : a.restores === 'both' ? 'HP and MP' : 'HP') + ' to ' + who + '.' : a.kind === 'status' ? 'Affects ' + who + '.' : (a.kind === 'magic' || a.kind === 'summon' ? 'Magic damage to ' : 'Damage to ') + who + '.';
     var bits = [what];
     if (a.element) bits.push(nameOf(a.element) + '.');
     if (a.power) bits.push('Power ' + a.power + '.');
@@ -1130,7 +1149,8 @@ var SagaPlayer = (function () {
       if (outcome === 'win') {
         var gil = 0, t = rulesRec(o.trp);
         (t && t.members || []).forEach(function (m) { var e = rulesRec(m.enm); gil += e ? num(e.gil, 0) : 0; });
-        var found = rollDrops(o.trp);
+        var found = rollDrops(o.trp), qn = noteWin(o.trp);
+        qn.items.forEach(function (n) { found.push(n); });
         if (gil) P.shell.purse.gil += gil;
         if (gil || aw.total || found.length) toast('Victory!' + (gil ? ' ' + gil + ' gil.' : '') + (aw.total && levelingMode() === 'exp' ? ' ' + aw.total + ' EXP.' : '') + (found.length ? ' Found ' + tally(found) + '.' : ''));
         if (o.source === 'encounter') P.shell.safe = 8;
@@ -1682,6 +1702,7 @@ var SagaPlayer = (function () {
     openOverlay(pn.win, { kind: 'menu', back: mainMenu });
   }
   // Healing away from a battle: a member list, then a call into ENGINE_BATTLE's own heal math.
+  function firstStanding() { var at = 0; partyStats().some(function (u, i) { if (u.hp > 0) { at = i; return true; } return false; }); return at; }
   function pickTarget(title, back, pick) {
     var pn = panel(title, back), list = el('div', 'sg-list');
     partyStats().forEach(function (u, i) { list.appendChild(item(u.name, u.hp + ' / ' + u.maxHp + ' HP, ' + u.mp + ' / ' + u.maxMp + ' MP', function () { pick(i); })); });
@@ -1698,7 +1719,8 @@ var SagaPlayer = (function () {
     if (req.item) packTake(req.item, 1);
     P.statusMemo = null;
     sfx('ui', 'confirm');
-    toast(r.gained > 0 ? 'Restored ' + r.gained + ' HP.' : 'Nothing happened.');
+    var gm = r.gainedMp || 0;
+    toast(r.gained > 0 && gm > 0 ? 'Restored ' + r.gained + ' HP and ' + gm + ' MP.' : r.gained > 0 ? 'Restored ' + r.gained + ' HP.' : gm > 0 ? 'Restored ' + gm + ' MP.' : 'Nothing happened.');
     again();
   }
   function magicMenu() {
@@ -1754,7 +1776,7 @@ var SagaPlayer = (function () {
       var q = pk[id], r = rulesRec(id), fx = r && r.kind === 'consumable' ? rulesRec(r.effect) : null;
       any = true;
       if (usable && fx && fx.kind === 'heal' && !(fx.targeting && fx.targeting.side === 'foe')) {
-        var b = item(nameOf(id), 'x' + q, function () { pickTarget('Use ' + nameOf(id), itemsMenu, function (idx) { useOutside({ actor: 0, abl: 'item:' + id, item: id, target: idx }, itemsMenu); }); });
+        var b = item(nameOf(id), 'x' + q, function () { if (fx.targeting && fx.targeting.scope === 'all' && !fx.revive) { useOutside({ actor: 0, abl: 'item:' + id, item: id, target: firstStanding() }, itemsMenu); return; } pickTarget('Use ' + nameOf(id), itemsMenu, function (idx) { useOutside({ actor: 0, abl: 'item:' + id, item: id, target: idx }, itemsMenu); }); });
         ['focus', 'pointerenter'].forEach(function (n) { b.addEventListener(n, function () { tipP.textContent = ablTip({ item: id }); }); });
         listB.appendChild(b);
       } else pn.body.appendChild(el('div', 'sg-row', '<span>' + esc(nameOf(id)) + '</span><span>x' + q + '</span>'));
@@ -1777,7 +1799,10 @@ var SagaPlayer = (function () {
       if (!q || q.stage == null || !def) return;
       any = true;
       var at = def.stageAt ? def.stageAt[q.stage] : -1, st = def.stages[at] || {}, done = at === def.stages.length - 1;
+      var prog = [];
+      if (!done && !q.failed) { try { prog = ES.objectives.progress(P.st, G.game.idx, id); } catch (e) { prog = []; } }
       pn.body.appendChild(el('div', 'sg-row', '<span>' + esc(nameOf(id)) + (String(st.label || q.stage) === String(nameOf(id)) ? '' : '<span class="sg-dim sg-obj">' + esc(st.label || q.stage) + '</span>') + '</span>' + (q.failed ? '<span class="sg-chip warn">failed</span>' : done ? '<span class="sg-chip ok">done</span>' : '<span class="sg-chip">active</span>')));
+      prog.forEach(function (p2) { pn.body.appendChild(el('div', 'sg-dim sg-obj', (p2.done ? 'Done: ' : 'To do: ') + esc(objectiveText(p2)))); });
     });
     if (!any) pn.body.appendChild(el('p', 'sg-dim', 'No quests yet.'));
     openOverlay(pn.win, { kind: 'menu', back: mainMenu });
@@ -2676,6 +2701,7 @@ var SagaPlayer = (function () {
           battle: BT ? { trp: BT.o.trp, auto: BT.auto, ended: BT.ended, awaiting: !!awaiting() } : null, faults: P.faults.length, steps: P.shell && P.shell.steps, warnings: G.warnings.slice() };
       },
       story: function () { return copy(P.st); },
+      patchStory: function (fn) { fn(P.st); return copy(P.st); },
       shell: function () { return copy(P.shell); },
       giveKey: function (k) { P.shell.keys[k] = 1; return true; },
       moves: function () { return movesNow(); },
