@@ -23,13 +23,13 @@
    "file": "engines/engine-battle.js",
    "global": "ENGINE_BATTLE",
    "owner": "146",
-   "sha256": "f5a509235bb5181107f8c00803a206b32c1974f13d6fb576b50570835ac15ed8"
+   "sha256": "1e17a93bd3abfde3c41bfb61d460e22ff9b1a20a38d3395bba3db3abd87ce683"
   },
   {
    "file": "engines/engine-story.js",
    "global": "ENGINE_STORY",
    "owner": "149",
-   "sha256": "4807719d929b77dd0b871a16532cdd47acbd3405628ec3772fa386dc18eebb04"
+   "sha256": "5e328c4b6b38c0e712a588db757d288180b32dc5405c0d2c60adf7b8b63c293a"
   }
  ],
  "files": [
@@ -65,8 +65,8 @@
    "path": "forge/146/ws-codex.js",
    "owner": "146",
    "from": "index.html WS:CODEX fence",
-   "bytes": 62898,
-   "sha256": "a6dd30a55d572fd57743922331ecb00afa2c66d092f8d417534441b4a46a5510"
+   "bytes": 63544,
+   "sha256": "404a643ca3f1051a1768cde07f390a8d86afa3ab76625edad3068724273e0a7f"
   },
   {
    "path": "forge/146/ws-codex.css",
@@ -93,8 +93,8 @@
    "path": "forge/146/ws-arena.js",
    "owner": "146",
    "from": "index.html WS:ARENA fence",
-   "bytes": 58156,
-   "sha256": "413c7b390259362c0b0f8d056011c27aae9cd9dada221c7df3fc202b48c8ce24"
+   "bytes": 58235,
+   "sha256": "0b8e4a7737019af8bba603f9a69b838303e3a40d71f766ffd5150bd6643a374e"
   },
   {
    "path": "forge/146/ws-arena.css",
@@ -464,22 +464,22 @@
    "path": "forge/149/story-scaffold.js",
    "owner": "149",
    "from": "src/story-scaffold.js",
-   "bytes": 28072,
-   "sha256": "fdd4e9b3080b78da972962c46acbecaf77f275333dad6e62aceca446c3ddac8f"
+   "bytes": 28801,
+   "sha256": "fdc7656a3c65bcdc88f860e765901a7dc074efee9f82a5ce544fdce0e428dd58"
   },
   {
    "path": "forge/149/story-quests.js",
    "owner": "149",
    "from": "src/story-quests.js",
-   "bytes": 44886,
-   "sha256": "9def020e8806ac54ebd8c3d36ad52c0ac4a2a2e684dd363348d8fc44d6e8007f"
+   "bytes": 49231,
+   "sha256": "101636f86126eb54bca2dff741f15772e1e49fdc16aa1b836636899da7381db7"
   },
   {
    "path": "forge/149/story-dialogue.js",
    "owner": "149",
    "from": "src/story-dialogue.js",
-   "bytes": 53887,
-   "sha256": "d78ccda7b0dd6cee125ad5c6d317a33897df93c0fdf56d4c1c5bdcd87967bca5"
+   "bytes": 56387,
+   "sha256": "6336403fe81eb89905f98ab4bb620ac462bf3af181bcba3b68950232b0e89ff6"
   },
   {
    "path": "forge/149/story-events.js",
@@ -534,8 +534,8 @@
    "path": "forge/149/ws-quests.js",
    "owner": "149",
    "from": "src/ws-quests.js",
-   "bytes": 33032,
-   "sha256": "76cb975f246b631fbf31c9933a68bd924223e6bbe22004808aa9877281c38cc0"
+   "bytes": 37041,
+   "sha256": "ff625c6bf07eae27219f78466e4828db1e5f739beda6f3931ebcac78df7c0079"
   },
   {
    "path": "forge/149/ws-dialogue.js",
@@ -653,15 +653,15 @@
    "path": "engines/engine-battle.js",
    "owner": "149",
    "from": "repository root engine-battle.js",
-   "bytes": 68631,
-   "sha256": "f5a509235bb5181107f8c00803a206b32c1974f13d6fb576b50570835ac15ed8"
+   "bytes": 69674,
+   "sha256": "1e17a93bd3abfde3c41bfb61d460e22ff9b1a20a38d3395bba3db3abd87ce683"
   },
   {
    "path": "engines/engine-story.js",
    "owner": "149",
    "from": "repository root engine-story.js",
-   "bytes": 147977,
-   "sha256": "4807719d929b77dd0b871a16532cdd47acbd3405628ec3772fa386dc18eebb04"
+   "bytes": 155093,
+   "sha256": "5e328c4b6b38c0e712a588db757d288180b32dc5405c0d2c60adf7b8b63c293a"
   },
   {
    "path": "core/styles.js",
@@ -674,15 +674,15 @@
    "path": "core/engine-text.js",
    "owner": "derived",
    "from": "the five engine files as strings, plus the ENGINE:BATTLE fence text Kit.engine.source() returns",
-   "bytes": 745589,
-   "sha256": "2552246ea50bf498e95200574d10b421a2950142d17bf96eb5f2627d5043c31e"
+   "bytes": 754929,
+   "sha256": "eb4d360ad18a9cdbfaa035b11fcd6c924e3c4cb8e7f290a90946859ab6774d6c"
   },
   {
    "path": "core/player-text.js",
    "owner": "derived",
    "from": "player/player.js and player/player.css as strings with their sha256, for Build game",
-   "bytes": 191524,
-   "sha256": "1b9446e8cdacfeb697a25ea5b4a7c2bbe3753ba62b34aba79d718b2d1c6d9e3c"
+   "bytes": 193885,
+   "sha256": "656c8939b149a61b26f60931b9b12cd2068c3ba1b41326f14b9786496ba0335e"
   }
  ]
 }

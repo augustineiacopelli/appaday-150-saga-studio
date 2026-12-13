@@ -878,6 +878,7 @@
       case 'limitReady': return e.value === 'full' ? nm(e.target) + ' is ready to break their Limit.' : nm(e.target) + ' reached ' + (e.name || 'a new Limit level') + '.';
       case 'ko': return nm(e.target) + ' is knocked out' + (e.actor ? ' by ' + nm(e.actor) : '') + '.';
       case 'revive': return nm(e.target) + ' is revived.';
+      case 'mpRestore': return nm(e.target) + ' recovers ' + e.value + ' MP.';
       case 'end': return 'Battle over: ' + e.value + '.';
       default: return e.type;
     }

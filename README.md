@@ -152,6 +152,8 @@ Run order for engine changes: Day 146 first, then `node build.js --revendor` in 
 
 ## Later additions
 
+Quest objectives and rest items. The player counts won fights and talks toward open quests, rolls the dropped quest items, shows what is left to do under each active quest in the Journal, and lets the player use a rest item on the whole party in one step, with HP and MP gains in the toast.
+
 Vehicles and chests. Dungeon grants give the ship and the airship, chests hold gil or a consumable, and the route planner reaches a person across a counter, table or altar.
 
 Field marks. The boss shows on the field in its family sprite while alive, a gold key mark sits over the key chest, a pale star over the seal chest, and a padlock on locked doors. `SagaPlayer.debug.giveKey` is a test helper.
