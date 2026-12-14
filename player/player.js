@@ -439,6 +439,7 @@ var SagaPlayer = (function () {
     syncShell();
     P.shell.steps++;
     walkHeal();
+    maybeExitHint();
     if (P.shell.safe > 0) P.shell.safe--;
     var m = curMap();
     if (m.kind === 'overworld') { var pk = parkedAt(w.x, w.y); if (pk && !vehOf().on) board(pk); }
@@ -1827,6 +1828,41 @@ var SagaPlayer = (function () {
     if (!any && !keyItems.length) pn.body.appendChild(el('p', 'sg-dim', 'The pack is light for now.'));
     openOverlay(pn.win, { kind: 'menu', back: mainMenu });
   }
+  // Where the road out of the chapter lies. The main quest's last step before "done" is a gate on the overworld; the Journal and
+  // a one-time notice say which way it is, measured from the player on the overworld or from the boss dungeon's door.
+  function compassWord(dx, dy) {
+    var ax = Math.abs(dx), ay = Math.abs(dy), ns = dy < 0 ? 'north' : 'south', ew = dx < 0 ? 'west' : 'east';
+    if (ax <= ay / 2) return ns; if (ay <= ax / 2) return ew; return ns + ew;
+  }
+  function exitHint() {
+    var qs = G.game.idx.quests, found = null;
+    keys(P.st.quests).forEach(function (id) {
+      var q = P.st.quests[id], def = qs[id];
+      if (found || !q || q.stage == null || !def || !def.stageAt) return;
+      var st = def.stages[def.stageAt[q.stage]];
+      if (st && st.key === 'exit' && storyRec(id) && storyRec(id).kind === 'main') found = { chp: storyRec(id).chapter || P.st.chapter };
+    });
+    if (!found || !WD.owRec) return null;
+    var chp = found.chp, reg = (WD.owRec.regions || []).filter(function (r) { return r.chapter === chp; })[0];
+    var gate = reg && (WD.owRec.gates || []).filter(function (g) { return g.from === reg.region && Array.isArray(g.cells) && g.cells.length; })[0];
+    if (!gate) return null;
+    var cell = gate.cells[0], m = curMap(), from = null, onMap = m && m.kind === 'overworld';
+    if (onMap) from = [P.shell.x, P.shell.y];
+    else { var bs = (WD.owRec.sites || []).filter(function (x) { return x.chapter === chp && x.role === 'boss'; })[0]; from = bs && bs.entrance; }
+    if (!from) return null;
+    var dx = cell[0] - from[0], dy = cell[1] - from[1];
+    if (Math.abs(dx) + Math.abs(dy) < 3) return { id: chp, text: 'The road onward is right here.' };
+    var w = compassWord(dx, dy);
+    return { id: chp, text: onMap ? 'The road onward lies to the ' + w + '.' : 'Leave the dungeon. The road onward lies ' + w + ' of its door.' };
+  }
+  function maybeExitHint() {
+    if (!P.shell || P.mode !== 'field') return;
+    var h = null; try { h = exitHint(); } catch (e) { h = null; }
+    if (!h) return;
+    P.shell.hinted = P.shell.hinted || {};
+    if (P.shell.hinted[h.id]) return;
+    P.shell.hinted[h.id] = 1; toast(h.text);
+  }
   function journalMenu() {
     var pn = panel('Journal', mainMenu), qs = G.game.idx.quests, any = false;
     keys(P.st.quests).forEach(function (id) {
@@ -1837,6 +1873,7 @@ var SagaPlayer = (function () {
       var prog = [];
       if (!done && !q.failed) { try { prog = ES.objectives.progress(P.st, G.game.idx, id); } catch (e) { prog = []; } }
       pn.body.appendChild(el('div', 'sg-row', '<span>' + esc(nameOf(id)) + (String(st.label || q.stage) === String(nameOf(id)) ? '' : '<span class="sg-dim sg-obj">' + esc(st.label || q.stage) + '</span>') + '</span>' + (q.failed ? '<span class="sg-chip warn">failed</span>' : done ? '<span class="sg-chip ok">done</span>' : '<span class="sg-chip">active</span>')));
+      if (!done && !q.failed && st.key === 'exit') { var eh = null; try { eh = exitHint(); } catch (e) { eh = null; } if (eh) pn.body.appendChild(el('div', 'sg-dim sg-obj', 'To do: ' + esc(eh.text))); }
       prog.forEach(function (p2) { pn.body.appendChild(el('div', 'sg-dim sg-obj', (p2.done ? 'Done: ' : 'To do: ') + esc(objectiveText(p2)))); });
     });
     if (!any) pn.body.appendChild(el('p', 'sg-dim', 'No quests yet.'));
@@ -2255,6 +2292,12 @@ var SagaPlayer = (function () {
     (e && e.pages || []).forEach(function (pg) { (function walk(l) { (l || []).forEach(function (c) { if (c && c.op === 'startBattle' && c.trp && !found) found = c.trp; if (c && c.op === 'if') { walk(c.then); walk(c['else']); } }); })(pg.cmds); });
     return found;
   }
+  // The flag a boss event sets when the fight is won; once it is up the boss is gone from the map.
+  function bossDownFlag(evtId) {
+    var e = storyRec(evtId), found = null;
+    (e && e.pages || []).forEach(function (pg) { (function walk(l) { (l || []).forEach(function (c) { if (!c || found) return; if (c.op === 'startBattle') (c.win || []).forEach(function (w) { if (w && w.op === 'setFlag' && !found) found = w.flg; }); if (c.op === 'if') { walk(c.then); walk(c['else']); } }); })(pg.cmds); });
+    return found;
+  }
   function bossSpriteOf(trp) {
     var t = rulesRec(trp), fam = null;
     (t && t.members || []).forEach(function (mb) { var en = rulesRec(mb.enm); if (en && en.isBoss && !fam) fam = en.family; });
@@ -2266,6 +2309,8 @@ var SagaPlayer = (function () {
     var out = [], held = heldKeys();
     movesNow().forEach(function (mv) {
       var e = mv.by === 'step' && mv.map === m.id ? storyRec(mv.evt) : null;
+      var down = e && e.kind === 'boss' ? bossDownFlag(mv.evt) : null;
+      if (down && ES.state.flag(P.st, G.game.idx, down) >= 1) return;
       if (e && e.kind === 'boss' && Array.isArray(e.at)) out.push({ kind: 'boss', at: e.at, spr: bossSpriteOf(bossTroopOf(mv.evt)) });
     });
     m.features.forEach(function (f) {
