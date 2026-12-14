@@ -478,8 +478,8 @@
    "path": "forge/149/story-dialogue.js",
    "owner": "149",
    "from": "src/story-dialogue.js",
-   "bytes": 59364,
-   "sha256": "7d19cea2537f9ec359b54a08726bc83f12eaa4b3bd30b4d17065a9e5835f6f6a"
+   "bytes": 62269,
+   "sha256": "870310f381af653577c0d728bb8bb62e1819e034397e5ee88d58f119c7bbab21"
   },
   {
    "path": "forge/149/story-events.js",
@@ -681,8 +681,8 @@
    "path": "core/player-text.js",
    "owner": "derived",
    "from": "player/player.js and player/player.css as strings with their sha256, for Build game",
-   "bytes": 195752,
-   "sha256": "c89a35c8244298c2c3ff12cd0fc72975cd9cef71995badd04d7a9466ea957a00"
+   "bytes": 196012,
+   "sha256": "9796aa9a39cd009af9c7460dafaaf746deb2586f2b3d73557f6f550e89a16b2d"
   }
  ]
 }

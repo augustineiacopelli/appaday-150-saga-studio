@@ -89,6 +89,7 @@ body {
 .sg-win-center .sg-scroll { overflow-y: auto; min-height: 0; }
 .sg-win-right { right: calc(var(--u) * 4); bottom: calc(var(--u) * 62); min-width: 44%; max-width: 70%; max-height: calc(100% - var(--u) * 70); display: flex; flex-direction: column; }
 .sg-win-right .sg-scroll { overflow-y: auto; min-height: 0; }
+.sg-win-right .sg-item { font-size: 1.12em; }
 .sg-win-battle { left: calc(var(--u) * 2); width: 52%; bottom: calc(var(--u) * 2); height: calc(36% - var(--u) * 4); display: flex; flex-direction: column; padding: calc(var(--u) * 3) calc(var(--u) * 4); }
 .sg-win-battle .sg-head { margin-bottom: 2px; }
 .sg-win-battle .sg-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -200,7 +201,7 @@ body {
   background: rgba(8, 10, 24, 0.88);
   border: 1px solid rgba(255, 255, 255, 0.25);
   color: var(--ink);
-  font-size: 0.86em;
+  font-size: 1.1em;
   text-align: center;
   pointer-events: none;
   opacity: 0;

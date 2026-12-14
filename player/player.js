@@ -709,7 +709,7 @@ var SagaPlayer = (function () {
     win.appendChild(list);
     var cancelPos = -1;
     if (cancel != null) opts.forEach(function (o, k) { if (o.index === cancel) cancelPos = k; });
-    openOverlay(win, { kind: 'choice', back: cancelPos >= 0 ? function () { closeOverlay(); sfx('ui', 'cancel'); answer(cancelPos); } : null, keepText: true });
+    openOverlay(win, { kind: 'choice', back: cancelPos >= 0 ? function () { closeOverlay(); sfx('ui', 'cancel'); answer(cancelPos); } : null, keepText: true, px: true });
     live('Choose: ' + opts.map(function (o) { return o.text; }).join(', '));
   }
 
@@ -2006,7 +2006,7 @@ var SagaPlayer = (function () {
     o = o || {};
     UI.overlay = { node: node, kind: o.kind || 'menu', back: o.back || null, keepText: !!o.keepText, extra: null };
     UI.layer.appendChild(node);
-    if (!o.keepText) pixelText(node);
+    if (!o.keepText || o.px) pixelText(node);
     UI.root.classList.toggle('has-overlay', UI.overlay.kind !== 'battle');
     var all = focusables(), f = all.filter(function (x) { return !x.classList.contains('sg-back'); })[0] || all[0];
     if (f) { try { f.focus({ preventScroll: true }); } catch (e) { f.focus(); } }
@@ -2036,7 +2036,7 @@ var SagaPlayer = (function () {
     if (btn === 'b' || btn === 'menu') { if (UI.overlay && UI.overlay.back) { sfx('ui', 'cancel'); UI.overlay.back(); } else if (btn === 'menu' && UI.overlay && UI.overlay.kind === 'battle') { /* menu does nothing in battle */ } }
   }
   var toastT = 0;
-  function toast(msg) { if (!UI.toast) return; UI.toast.textContent = msg; UI.toast.classList.add('is-on'); toastT = 2200; live(msg); }
+  function toast(msg) { if (!UI.toast) return; UI.toast.textContent = msg; pixelText(UI.toast); UI.toast.classList.add('is-on'); toastT = 2200; live(msg); }
   function live(msg) { if (UI.live) UI.live.textContent = msg; }
   function banner(text) { FX.banner = { text: text, t: 0 }; }
   function veil(html) {
@@ -2177,6 +2177,7 @@ var SagaPlayer = (function () {
         var d = Math.abs(cx - w.x) + Math.abs(cy - w.y);
         if (d === 1) { w.dir = cx > w.x ? 'right' : cx < w.x ? 'left' : cy > w.y ? 'down' : 'up'; interact(); }
         else if (d === 0) interact();
+        else if (d === 2 && (cx === w.x || cy === w.y) && npcAt(curMap(), cx, cy)) { w.dir = cx > w.x ? 'right' : cx < w.x ? 'left' : cy > w.y ? 'down' : 'up'; interact(); }
       });
     });
   }
