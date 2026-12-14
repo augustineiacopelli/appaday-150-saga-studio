@@ -46,6 +46,14 @@ var SagaPlayer = (function () {
   function clear(node) { while (node && node.firstChild) node.removeChild(node.firstChild); }
   function detach(node) { if (node && node.parentNode) node.parentNode.removeChild(node); }
   function plural(n, w) { return n + ' ' + w + (n === 1 ? '' : 's'); }
+  // A person in the party is called by the first name alone, after any title: "Agustin Verrin" is Agustin, "Dame Georgina
+  // Crabwell" is Georgina. Several of the family share a surname, so in a battle it only crowds the panel.
+  function firstName(name) {
+    var w = String(name || '').replace(/^\s+|\s+$/g, '').split(/\s+/);
+    while (w.length > 1 && /^(Dame|Sir|Lady|Lord|Brother|Sister|Father|Mother|Saint|Captain|Elder)$/.test(w[0])) w.shift();
+    return w[0] || '';
+  }
+  function initBattle(data, seed, opts) { var S = EB.init(data, seed, opts); S.units.forEach(function (u) { if (u.side === 'party') u.name = firstName(u.name); }); return S; }
   function shortName(name) { var p = String(name || '').split(': '); return p[p.length - 1]; }
   function prefixOf(id) { var m = /^([a-z]{3}_)/.exec(String(id || '')); return m ? m[1] : null; }
   function slugify(s) { return String(s || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40) || 'saga'; }
@@ -69,7 +77,7 @@ var SagaPlayer = (function () {
   function nameOf(id) {
     if (!id) return '';
     var r = rulesRec(id) || worldRec(id) || storyRec(id) || artRec(id);
-    return r ? shortName(r.name || id) : String(id);
+    return r ? (prefixOf(id) === 'chr_' ? firstName(r.name || id) : shortName(r.name || id)) : String(id);
   }
   function chapterName(id) { var c = G.chapters.filter(function (x) { return x.id === id; })[0]; return c ? (c.name || id) : ''; }
   function makeCanvas(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
@@ -659,7 +667,7 @@ var SagaPlayer = (function () {
     var r = worldRec(id) || rulesRec(id);
     var por = e.por || (r && r.portrait) || null;
     if (!por && /^chr_/.test(id)) { var p = bySubject('por_', 'chr', id); por = p ? p.id : null; }
-    return { name: r ? shortName(r.name || id) : String(id), por: por };
+    return { name: r ? (/^chr_/.test(id) ? firstName(r.name || id) : shortName(r.name || id)) : String(id), por: por };
   }
   function showText(e) {
     var sp = speakerOf(e), hasPor = !!(sp.por && artRec(sp.por));
@@ -807,7 +815,7 @@ var SagaPlayer = (function () {
     try {
       var ms = partyBase(), m = ms.filter(function (x) { return x.chr === chr; })[0]; if (!m) return null;
       m.level = level;
-      var trp = rulesList('trp_')[0], S = EB.init({ ruleset: G.b.charter.ruleset, records: G.b.rules, party: ms, troopId: trp ? trp.id : null, weatherId: null }, 1, { waitMode: true });
+      var trp = rulesList('trp_')[0], S = initBattle({ ruleset: G.b.charter.ruleset, records: G.b.rules, party: ms, troopId: trp ? trp.id : null, weatherId: null }, 1, { waitMode: true });
       var u = S.units.filter(function (x) { return x.side === 'party' && x.ref === chr; })[0];
       return u ? u.stats : null;
     } catch (e) { return null; }
@@ -930,7 +938,7 @@ var SagaPlayer = (function () {
   function takeVitals(res) {
     if (!res) return;
     if (recoveryMode() === 'battle') { P.shell.vitals = {}; return; }
-    (res.partyEnd || []).forEach(function (u) { P.shell.vitals[u.chr] = { hp: Math.max(1, u.hp), mp: u.mp, mh: u.maxHp, mm: u.maxMp }; });
+    (res.partyEnd || []).forEach(function (u) { P.shell.vitals[u.chr] = { hp: Math.max(0, u.hp), mp: u.mp, mh: u.maxHp, mm: u.maxMp }; });
     P.statusMemo = null;
   }
   function spendPack(res, before) {
@@ -1035,7 +1043,7 @@ var SagaPlayer = (function () {
     if (P.statusMemo && P.statusMemo.key === key) return P.statusMemo.units;
     var trp = rulesList('trp_').filter(function (t) { return t.chapter === P.st.chapter; })[0] || rulesList('trp_')[0], units = [];
     try {
-      var S = EB.init({ ruleset: G.b.charter.ruleset, records: G.b.rules, party: ms, troopId: trp ? trp.id : null, weatherId: null }, 1, { waitMode: true });
+      var S = initBattle({ ruleset: G.b.charter.ruleset, records: G.b.rules, party: ms, troopId: trp ? trp.id : null, weatherId: null }, 1, { waitMode: true });
       units = S.units.filter(function (u) { return u.side === 'party'; });
     } catch (e) { units = []; }
     P.statusMemo = { key: key, units: units };
@@ -1079,7 +1087,7 @@ var SagaPlayer = (function () {
     var seed = (hash32(G.slug + '|' + P.shell.steps + '|' + o.trp + '|' + (P.battles = (P.battles || 0) + 1)) % 2147483646) + 1;
     var kit = battleKit(), data = { ruleset: G.b.charter.ruleset, records: G.b.rules, party: party, troopId: o.trp, weatherId: weatherId, inventory: kit };
     var S;
-    try { S = EB.init(data, seed, { waitMode: true }); } catch (e) {
+    try { S = initBattle(data, seed, { waitMode: true }); } catch (e) {
       P.faults.push({ code: 'battle', message: e.message });
       P.mode = prev === 'battle' ? 'field' : prev;
       o.done('win');
@@ -1753,7 +1761,7 @@ var SagaPlayer = (function () {
       if (!m.abls || !m.abls.length) return;
       m.abls.forEach(function (x) {
         any = true;
-        var b = item(m.name + ': ' + x.name, x.mp + ' MP', function () { pickTarget(x.name, magicMenu, function (idx) { useOutside({ actor: mi, abl: x.id, target: idx }, magicMenu); }); });
+        var b = item(firstName(m.name) + ': ' + x.name, x.mp + ' MP', function () { pickTarget(x.name, magicMenu, function (idx) { useOutside({ actor: mi, abl: x.id, target: idx }, magicMenu); }); });
         ['focus', 'pointerenter'].forEach(function (n) { b.addEventListener(n, function () { tip.textContent = ablTip({ id: x.id }); }); });
         list.appendChild(b);
       });
