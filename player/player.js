@@ -1116,7 +1116,7 @@ var SagaPlayer = (function () {
     if (s.hold) return;
     if (battleMoment(s, S0)) return;
     if (S0.awaiting) {
-      if (s.auto) { var sug = EB.suggest(S0, null); if (sug && sug.type === 'flee' && !s.canEscape) sug = null; if (sug && battleGive(sug)) return; }
+      if (s.auto) { var sug = EB.suggest(S0, null); if (sug && sug.type === 'flee' && !s.canEscape) sug = null; if (sug && battleGive(sug)) return; if (sug) { s.auto = false; toast('Auto battle off.'); } }
       if (S0.waitMode || S0.sched !== 'atb') { battleMenu(); return; }
     }
     if (S0.sched === 'atb') {
