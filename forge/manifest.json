@@ -5,7 +5,7 @@
    "file": "engines/engine-render.js",
    "global": "ENGINE_RENDER",
    "owner": "147",
-   "sha256": "3fd52ef223b888eccb1aecb8d68736913f7189ce45866ba799350badcc070c79"
+   "sha256": "4924ccdfb124bb7a7003449efa7105873e0c8a00cf27a9fd2d44003749460a69"
   },
   {
    "file": "engines/engine-audio.js",
@@ -632,8 +632,8 @@
    "path": "engines/engine-render.js",
    "owner": "149",
    "from": "repository root engine-render.js",
-   "bytes": 222683,
-   "sha256": "3fd52ef223b888eccb1aecb8d68736913f7189ce45866ba799350badcc070c79"
+   "bytes": 222623,
+   "sha256": "4924ccdfb124bb7a7003449efa7105873e0c8a00cf27a9fd2d44003749460a69"
   },
   {
    "path": "engines/engine-audio.js",
@@ -674,8 +674,8 @@
    "path": "core/engine-text.js",
    "owner": "derived",
    "from": "the five engine files as strings, plus the ENGINE:BATTLE fence text Kit.engine.source() returns",
-   "bytes": 766168,
-   "sha256": "9e301c1e46ac73789c2cb4117dbd43522aa9e3e60990ecc547bb539eded4cb2a"
+   "bytes": 766108,
+   "sha256": "0cf979d3e0182651b442224fe3b9391fa0107219dec4c8a95ea648bbf1a068e0"
   },
   {
    "path": "core/player-text.js",
