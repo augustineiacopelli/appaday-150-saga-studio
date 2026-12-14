@@ -23,7 +23,7 @@
    "file": "engines/engine-battle.js",
    "global": "ENGINE_BATTLE",
    "owner": "146",
-   "sha256": "521a155948f72885b8309142cc28aab12a44f19f7cea6d38326eae313df6773d"
+   "sha256": "3221b0c5bf17f02f8df97505b10051ccfcfdae7d269a8005524b90ae2fe52f83"
   },
   {
    "file": "engines/engine-story.js",
@@ -653,8 +653,8 @@
    "path": "engines/engine-battle.js",
    "owner": "149",
    "from": "repository root engine-battle.js",
-   "bytes": 71768,
-   "sha256": "521a155948f72885b8309142cc28aab12a44f19f7cea6d38326eae313df6773d"
+   "bytes": 71809,
+   "sha256": "3221b0c5bf17f02f8df97505b10051ccfcfdae7d269a8005524b90ae2fe52f83"
   },
   {
    "path": "engines/engine-story.js",
@@ -674,15 +674,15 @@
    "path": "core/engine-text.js",
    "owner": "derived",
    "from": "the five engine files as strings, plus the ENGINE:BATTLE fence text Kit.engine.source() returns",
-   "bytes": 766108,
-   "sha256": "0cf979d3e0182651b442224fe3b9391fa0107219dec4c8a95ea648bbf1a068e0"
+   "bytes": 766190,
+   "sha256": "f016004bbb5a3011e196b73f9f79295d718a338e3b0c56c9f0601a18717d9450"
   },
   {
    "path": "core/player-text.js",
    "owner": "derived",
    "from": "player/player.js and player/player.css as strings with their sha256, for Build game",
-   "bytes": 197372,
-   "sha256": "e8ad3dd43cd83ee3142b7cfe3d000ec378c01650780c9833afc1fc18d2fb1d00"
+   "bytes": 197914,
+   "sha256": "2060a8b1f443310cff8fdf4415bb88c8fc12b801b7bf2a024d2383b078a4aaef"
   }
  ]
 }
