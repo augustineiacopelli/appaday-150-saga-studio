@@ -401,6 +401,7 @@ var SagaPlayer = (function () {
     P.actors = {};
     if (!o.silent && !FX.fadeMs && !FX.wait) { FX.fade = 1; FX.fadeFrom = 1; FX.fadeTo = 0; FX.fadeMs = 240; FX.fadeT = 0; FX.after = null; }
     if (from !== t.map) {
+      noteVisit(t.map);
       P.enterPending = t.map;
       P.storyMusic = null;
       banner(placeName(m));
@@ -490,6 +491,10 @@ var SagaPlayer = (function () {
     if (ch.prize) { sayLocal(null, ['The chest is sealed. Its prize is not yours to take yet.']); return; }
     P.shell.opened[k] = 1;
     sfx('ui', 'confirm');
+    try {
+      var found = ES.objectives.chest(P.st, G.game.idx, m.id, ch.at);
+      if (found.length) { sayLocal(null, ['Inside the chest: ' + found.map(function (d) { return nameOf(d.itm); }).join(', ') + '.']); return; }
+    } catch (e) { /* no objectives */ }
     if (typeof ch.item === 'string' && /^item:key:/.test(ch.item)) {
       P.shell.keys[ch.item] = 1;
       sayLocal(null, ['Inside the chest lies a small key. It must open a door on this floor.']);
@@ -935,7 +940,13 @@ var SagaPlayer = (function () {
   // Quest objectives (ENGINE_STORY.objectives): wins and talks are counted toward open quests, and a troop that is a quest's
   // item source may drop the item while that quest is open. The counts live in story flags, so saves keep them.
   function noteTalk(npc) {
-    try { var hit = ES.objectives.record(P.st, G.game.idx, { type: 'talk', npc: npc }); if (hit.length) toast('Quest progress: ' + nameOf(hit[0]) + '.'); } catch (e) { /* no objectives */ }
+    try {
+      var hit = ES.objectives.record(P.st, G.game.idx, { type: 'talk', npc: npc }), gave = ES.objectives.record(P.st, G.game.idx, { type: 'deliver', npc: npc });
+      if (gave.length) toast('Delivered. Quest progress: ' + nameOf(gave[0]) + '.'); else if (hit.length) toast('Quest progress: ' + nameOf(hit[0]) + '.');
+    } catch (e) { /* no objectives */ }
+  }
+  function noteVisit(map) {
+    try { var hit = ES.objectives.record(P.st, G.game.idx, { type: 'visit', map: map }); if (hit.length) toast('Quest progress: ' + nameOf(hit[0]) + '.'); } catch (e) { /* no objectives */ }
   }
   function noteWin(trp) {
     var out = { items: [], quests: [] };
@@ -947,7 +958,7 @@ var SagaPlayer = (function () {
     return out;
   }
   function objectiveText(p) {
-    var label = p.type === 'defeat' ? 'Defeat ' + nameOf(p.ref) : p.type === 'collect' ? 'Bring ' + nameOf(p.ref) : 'Speak with ' + nameOf(p.ref);
+    var label = p.type === 'defeat' ? 'Defeat ' + nameOf(p.ref) : p.type === 'collect' ? (p.how === 'chest' ? 'Find ' : p.how === 'buy' ? 'Buy ' : 'Bring ') + nameOf(p.ref) : p.type === 'visit' ? 'Go to ' + nameOf(p.ref) : p.type === 'deliver' ? 'Take ' + nameOf(p.item) + ' to ' + nameOf(p.ref) : 'Speak with ' + nameOf(p.ref);
     return label + (p.need > 1 ? ' (' + p.have + ' / ' + p.need + ')' : p.done ? ' (done)' : '');
   }
   function rollDrops(trp) {
@@ -1574,6 +1585,16 @@ var SagaPlayer = (function () {
           if (eq) P.shell.bought[r.id] = 1; else P.shell.purse.loot[r.id] = num(P.shell.purse.loot[r.id], 0) + 1;
           P.statusMemo = null; sfx('ui', 'confirm'); toast('Bought ' + (r.name || r.id) + '.'); autosave(); shopMenu(shop, npc, 'buy');
         }, { disabled: (eq && have) || totalGil() < price }));
+        n++;
+      });
+      var asks = []; try { asks = ES.objectives.shop(P.st, G.game.idx, npc.id); } catch (e) { asks = []; }
+      asks.forEach(function (a) {
+        var price = Math.max(0, a.price);
+        pn.body.appendChild(item(nameOf(a.itm), price + ' gil, for ' + nameOf(a.qst), function () {
+          if (totalGil() < price) { toast('Not enough gil.'); return; }
+          spendGil(price); P.st.items = P.st.items || {}; P.st.items[a.itm] = num(P.st.items[a.itm], 0) + 1;
+          sfx('ui', 'confirm'); toast('Bought ' + nameOf(a.itm) + '.'); autosave(); shopMenu(shop, npc, 'buy');
+        }, { disabled: totalGil() < price }));
         n++;
       });
       if (!n) pn.body.appendChild(el('p', 'sg-dim', 'Nothing here is worth buying yet. Come back as the road goes on.'));
