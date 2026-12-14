@@ -2036,7 +2036,15 @@ var SagaPlayer = (function () {
     if (btn === 'b' || btn === 'menu') { if (UI.overlay && UI.overlay.back) { sfx('ui', 'cancel'); UI.overlay.back(); } else if (btn === 'menu' && UI.overlay && UI.overlay.kind === 'battle') { /* menu does nothing in battle */ } }
   }
   var toastT = 0;
-  function toast(msg) { if (!UI.toast) return; UI.toast.textContent = msg; pixelText(UI.toast); UI.toast.classList.add('is-on'); toastT = 2200; live(msg); }
+  // Notices wait their turn: a quest turn in says it is complete and hands over several rewards in one breath, and each must be
+  // readable, so a notice that arrives while another is showing queues behind it.
+  var toastQ = [];
+  function showToast(msg, ms) { UI.toast.textContent = msg; pixelText(UI.toast); UI.toast.classList.add('is-on'); toastT = ms; live(msg); }
+  function toast(msg) {
+    if (!UI.toast) return;
+    if (toastT > 0) { if (toastQ.length < 8 && toastQ.indexOf(msg) < 0) toastQ.push(msg); return; }
+    showToast(msg, toastQ.length ? 1500 : 2200);
+  }
   function live(msg) { if (UI.live) UI.live.textContent = msg; }
   function banner(text) { FX.banner = { text: text, t: 0 }; }
   function veil(html) {
@@ -2422,7 +2430,7 @@ var SagaPlayer = (function () {
     if (P.mode === 'title') P.titleT = (P.titleT || 0) + dt;
     if (P.mode === 'ending' || P.mode === 'gameover') P.endT = (P.endT || 0) + dt;
     if (P.shell && (P.mode === 'field' || P.mode === 'event' || P.mode === 'battle' || P.mode === 'menu')) P.shell.playMs += dt;
-    if (toastT > 0) { toastT -= dt; if (toastT <= 0 && UI.toast) UI.toast.classList.remove('is-on'); }
+    if (toastT > 0) { toastT -= dt; if (toastT <= 0 && UI.toast) { if (toastQ.length) showToast(toastQ.shift(), toastQ.length ? 1500 : 2200); else UI.toast.classList.remove('is-on'); } }
     if (FX.banner) { FX.banner.t += dt; if (FX.banner.t > 2000) FX.banner = null; }
     if (FX.flash) { FX.flash.t += dt; if (FX.flash.t >= FX.flash.ms) FX.flash = null; }
     if (FX.fadeMs > 0) {
