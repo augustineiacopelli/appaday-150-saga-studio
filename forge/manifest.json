@@ -29,7 +29,7 @@
    "file": "engines/engine-story.js",
    "global": "ENGINE_STORY",
    "owner": "149",
-   "sha256": "80c4f05e2d77dcf2900125de6552dad06fef45a2ef9b981e0f2ce335ef127882"
+   "sha256": "a570ae2cfeddc8bc7f485a359d2f1897e7d36963984fbb5114af6498da82dbf3"
   }
  ],
  "files": [
@@ -471,15 +471,15 @@
    "path": "forge/149/story-quests.js",
    "owner": "149",
    "from": "src/story-quests.js",
-   "bytes": 49263,
-   "sha256": "ff04ae4e3bd1817d415f8ac4b5e8cccdcd08263e1041883cde1a8aa24f9729e3"
+   "bytes": 49927,
+   "sha256": "ca77095a838a239ce7081cacb2fbf3146618e19bcae3f84fefc194f099dcbea6"
   },
   {
    "path": "forge/149/story-dialogue.js",
    "owner": "149",
    "from": "src/story-dialogue.js",
-   "bytes": 56860,
-   "sha256": "9ab3214c163109553e108a7024245cfc27df5c0e5d8ea66549db9186c959bafe"
+   "bytes": 57790,
+   "sha256": "48b7e2277ffb685048c1c5f0d1c9385a1a5cfac0eb8503ec4d0cd095dc28eee9"
   },
   {
    "path": "forge/149/story-events.js",
@@ -534,8 +534,8 @@
    "path": "forge/149/ws-quests.js",
    "owner": "149",
    "from": "src/ws-quests.js",
-   "bytes": 37063,
-   "sha256": "e1aa7a7f80ce4162eed847aa7c46d5529c2e8ddcf1c6fe6520adc41bdba608e1"
+   "bytes": 40142,
+   "sha256": "c0f6e741832aaa06ee235b8f8d8bd0893d33218acdbb87b93cbe974ed49cb94e"
   },
   {
    "path": "forge/149/ws-dialogue.js",
@@ -660,8 +660,8 @@
    "path": "engines/engine-story.js",
    "owner": "149",
    "from": "repository root engine-story.js",
-   "bytes": 156549,
-   "sha256": "80c4f05e2d77dcf2900125de6552dad06fef45a2ef9b981e0f2ce335ef127882"
+   "bytes": 161212,
+   "sha256": "a570ae2cfeddc8bc7f485a359d2f1897e7d36963984fbb5114af6498da82dbf3"
   },
   {
    "path": "core/styles.js",
@@ -674,15 +674,15 @@
    "path": "core/engine-text.js",
    "owner": "derived",
    "from": "the five engine files as strings, plus the ENGINE:BATTLE fence text Kit.engine.source() returns",
-   "bytes": 756411,
-   "sha256": "dc9142787ac557eb4396727ce0ebeaa463e3e115639ed4a21626d958da250a03"
+   "bytes": 761141,
+   "sha256": "e18bbe62ba30a3064042b472674e212c39b92305d9ac7845e37235c4d90c7ebb"
   },
   {
    "path": "core/player-text.js",
    "owner": "derived",
    "from": "player/player.js and player/player.css as strings with their sha256, for Build game",
-   "bytes": 194213,
-   "sha256": "87ac74544143aa8fed6425d888e8688ca2a694a446583e5c29b8d157c1969d65"
+   "bytes": 195752,
+   "sha256": "c89a35c8244298c2c3ff12cd0fc72975cd9cef71995badd04d7a9466ea957a00"
   }
  ]
 }
