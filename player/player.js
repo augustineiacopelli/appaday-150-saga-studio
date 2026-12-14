@@ -916,6 +916,8 @@ var SagaPlayer = (function () {
   function partyMembers() {
     var ms = partyBase();
     if (recoveryMode() !== 'battle' && isObj(P.shell.vitals)) ms.forEach(function (m) { var v = P.shell.vitals[m.chr]; if (isObj(v)) { m.hp = num(v.hp, 1); m.mp = num(v.mp, 0); } });
+    // Limit gauges, levels and kills carry from battle to battle, whatever the recovery mode.
+    if (isObj(P.shell.limits)) ms.forEach(function (m) { var l = P.shell.limits[m.chr]; if (isObj(l)) { m.limitGauge = num(l.g, 0); m.limitLevel = num(l.l, 1); m.limitUses = num(l.u, 0); m.kills = num(l.k, 0); } });
     return ms;
   }
   // The pack: what the story handed over plus what battles dropped. Only consumables with an effect matter to a battle.
@@ -937,6 +939,8 @@ var SagaPlayer = (function () {
   }
   function takeVitals(res) {
     if (!res) return;
+    if (!isObj(P.shell.limits)) P.shell.limits = {};
+    (res.partyEnd || []).forEach(function (u) { P.shell.limits[u.chr] = { g: num(u.limitGauge, 0), l: num(u.limitLevel, 1), u: num(u.limitUses, 0), k: num(u.kills, 0) }; });
     if (recoveryMode() === 'battle') { P.shell.vitals = {}; return; }
     (res.partyEnd || []).forEach(function (u) { P.shell.vitals[u.chr] = { hp: Math.max(0, u.hp), mp: u.mp, mh: u.maxHp, mm: u.maxMp }; });
     P.statusMemo = null;
