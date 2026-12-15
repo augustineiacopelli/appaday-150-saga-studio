@@ -440,6 +440,7 @@ var SagaPlayer = (function () {
     P.shell.steps++;
     walkHeal();
     maybeExitHint();
+    try { syncPass(); } catch (e) { /* the pass keeps its drawn tiles */ }
     if (P.shell.safe > 0) P.shell.safe--;
     var m = curMap();
     if (m.kind === 'overworld') { var pk = parkedAt(w.x, w.y); if (pk && !vehOf().on) board(pk); }
@@ -1851,9 +1852,35 @@ var SagaPlayer = (function () {
     else { var bs = (WD.owRec.sites || []).filter(function (x) { return x.chapter === chp && x.role === 'boss'; })[0]; from = bs && bs.entrance; }
     if (!from) return null;
     var dx = cell[0] - from[0], dy = cell[1] - from[1];
-    if (Math.abs(dx) + Math.abs(dy) < 3) return { id: chp, text: 'The road onward is right here.' };
+    if (Math.abs(dx) + Math.abs(dy) < 3) return { id: chp, cells: gate.cells, text: 'The road onward is right here.' };
     var w = compassWord(dx, dy);
-    return { id: chp, text: onMap ? 'The road onward lies to the ' + w + '.' : 'Leave the dungeon. The road onward lies ' + w + ' of its door.' };
+    return { id: chp, cells: gate.cells, text: onMap ? 'The road onward lies to the ' + w + '.' : 'Leave the dungeon. The road onward lies ' + w + ' of its door.' };
+  }
+  // The pass between regions is walkable once its gate opens, but the generator leaves mountains drawn on it.
+  // While it is open the cells are painted over with the ground of the nearest open land beside them.
+  function syncPass() {
+    var m = WD.maps && WD.owRec && WD.maps[WD.owRec.id], ow = m && m.ow;
+    if (!ow || !Array.isArray(ow.gates)) return;
+    var W = m.w, held = heldKeys();
+    if (!WD.passOrig) WD.passOrig = {};
+    if (!WD.passCells) { WD.passCells = []; for (var q = 0; q < ow.gateAt.length; q++) if (ow.gateAt[q] >= 0 && ow.gates[ow.gateAt[q]] && ow.gates[ow.gateAt[q]].kind === 'pass') WD.passCells.push(q); }
+    var changed = false;
+    WD.passCells.forEach(function (i) {
+      var cx = i % W, cy = (i - cx) / W, open = EW.overworld.walkable(ow, i, held, false);
+      if (!open) { if (WD.passOrig[i]) { m.ground[i] = WD.passOrig[i][0]; m.deco[i] = WD.passOrig[i][1]; delete WD.passOrig[i]; changed = true; } return; }
+      if (WD.passOrig[i]) return;
+      var src = null;
+      [[0, -1], [0, 1], [-1, 0], [1, 0]].forEach(function (d) {
+        var j = (cy + d[1]) * W + cx + d[0];
+        if (src != null || j < 0 || j >= m.ground.length || ow.gateAt[j] >= 0 || !footOk(ow, j, held)) return;
+        var til = artRec(String(m.ground[j] || '').split(':')[0]);
+        if (til && til.key !== 'mountain' && !m.deco[j]) src = j;
+      });
+      if (src == null) return;
+      WD.passOrig[i] = [m.ground[i], m.deco[i]];
+      m.ground[i] = m.ground[src]; m.deco[i] = m.deco[src]; changed = true;
+    });
+    if (changed) m.drawAs = Object.assign({}, m, { drawAs: null }); // a new object makes the renderer rebuild its tile cache
   }
   function maybeExitHint() {
     if (!P.shell || P.mode !== 'field') return;
@@ -2341,7 +2368,7 @@ var SagaPlayer = (function () {
     if (!m) return;
     var cam = camera(m);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, G.W, G.H);
-    try { ET.drawMap(ctx, G.cache, m, cam, t); } catch (e) { /* a broken tile draws nothing */ }
+    try { ET.drawMap(ctx, G.cache, m.drawAs || m, cam, t); } catch (e) { /* a broken tile draws nothing */ }
     var sprites = [];
     (WD.npcsByMap[m.id] || []).forEach(function (n) {
       var at = actorPos(n), a = P.actors[n.id] || {};
@@ -2355,6 +2382,7 @@ var SagaPlayer = (function () {
         sprites.push({ y: k.at[1] + 0.003, draw: function () { drawMark(ctx, k, k.at[0] * T + T / 2 - cam.x, k.at[1] * T + T - 1 - cam.y, t); } });
       });
     }
+    if (m.kind === 'overworld' && (!FX.passAt || t - FX.passAt > 500)) { FX.passAt = t; try { syncPass(); } catch (e) { /* keep the drawn tiles */ } }
     var w = P.walker, spr = leaderSprite(), vo = m.kind === 'overworld' ? vehOf().on : null;
     if (m.kind === 'overworld') ['ship', 'airship'].forEach(function (k) {
       var q = vehOf()[k]; if (!q) return;
@@ -2369,7 +2397,7 @@ var SagaPlayer = (function () {
       ctx.fillStyle = '#f0f0f0'; ctx.fillRect(x - 4, y - 12, 8, 12);
     } });
     sprites.sort(function (a, b) { return a.y - b.y; }).forEach(function (s) { s.draw(); });
-    try { ET.drawMap(ctx, G.cache, m, cam, t, { layer: 'above' }); } catch (e) { /* fine */ }
+    try { ET.drawMap(ctx, G.cache, m.drawAs || m, cam, t, { layer: 'above' }); } catch (e) { /* fine */ }
   }
   function drawWindowText(ctx, t) {
     var tx = TXT.cur, u = G.u, font = G.font, line = font.line * u, padX = 8 * u, padY = 6 * u;
@@ -2823,7 +2851,7 @@ var SagaPlayer = (function () {
       vehicle: function () { return JSON.parse(JSON.stringify(vehOf())); },
       placeShip: function (x, y) { return placeVehicle('ship', [x, y]); },
       can: function (x, y) { var m = WD.maps[WD.owRec.id] || mapData(WD.owRec.id), i = y * m.w + x; return { foot: footOk(m.ow, i, heldKeys()), site: !!WD.siteAt[i], tr: transferFor(m, x, y, heldKeys(), true, null) }; },
-      ow: function () { var m = WD.maps[WD.owRec.id] || mapData(WD.owRec.id); return { w: m.w, h: m.h, sea: m.ow.sea, gateAt: m.ow.gateAt, st: m.ow.st, ground: m.ow.ground }; },
+      ow: function () { var m = WD.maps[WD.owRec.id] || mapData(WD.owRec.id); return { w: m.w, h: m.h, sea: m.ow.sea, gateAt: m.ow.gateAt, st: m.ow.st, ground: m.ow.ground, deco: m.deco, gates: m.ow.gates }; },
       newGame: function () { newGame(); },
       title: function () { title(); },
       party: function () { return partyMembers(); },
