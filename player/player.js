@@ -1863,7 +1863,7 @@ var SagaPlayer = (function () {
     if (!ow || !Array.isArray(ow.gates)) return;
     var W = m.w, held = heldKeys();
     if (!WD.passOrig) WD.passOrig = {};
-    if (!WD.passCells) { WD.passCells = []; for (var q = 0; q < ow.gateAt.length; q++) if (ow.gateAt[q] >= 0) WD.passCells.push(q); }
+    if (!WD.passCells) { WD.passCells = []; for (var q = 0; q < ow.gateAt.length; q++) if (ow.gateAt[q] >= 0 && ow.gates[ow.gateAt[q]] && ow.gates[ow.gateAt[q]].kind === 'pass') WD.passCells.push(q); }
     var changed = false;
     WD.passCells.forEach(function (i) {
       var cx = i % W, cy = (i - cx) / W, open = EW.overworld.walkable(ow, i, held, false);
@@ -2382,17 +2382,7 @@ var SagaPlayer = (function () {
         sprites.push({ y: k.at[1] + 0.003, draw: function () { drawMark(ctx, k, k.at[0] * T + T / 2 - cam.x, k.at[1] * T + T - 1 - cam.y, t); } });
       });
     }
-    if (m.kind === 'overworld') {
-      // A bobbing gold arrow over the road out of the chapter, so the gap in the mountains can be found.
-      if (!FX.passAt || t - FX.passAt > 500) { FX.passAt = t; try { syncPass(); } catch (e) { /* keep the drawn tiles */ } var eh = null; try { eh = exitHint(); } catch (e) { eh = null; } FX.pass = eh && eh.cells || null; }
-      (FX.pass || []).forEach(function (c) {
-        var px = c[0] * T - cam.x, py = c[1] * T - cam.y, u = G.u;
-        if (px + T < 0 || px > G.W || py + T < 0 || py > G.H) return;
-        var bob = Math.round(Math.sin(t / 220) * 2 * u), cx = px + T / 2, top = py - 5 * u + bob;
-        ctx.fillStyle = '#000000'; ctx.fillRect(cx - 5 * u, top - u, 10 * u, 3 * u); ctx.fillRect(cx - 3 * u, top + 2 * u, 6 * u, 3 * u); ctx.fillRect(cx - u, top + 5 * u, 2 * u, 2 * u);
-        ctx.fillStyle = '#f0d070'; ctx.fillRect(cx - 4 * u, top, 8 * u, u); ctx.fillRect(cx - 2 * u, top + u, 4 * u, 3 * u); ctx.fillRect(cx - u, top + 4 * u, 2 * u, u);
-      });
-    }
+    if (m.kind === 'overworld' && (!FX.passAt || t - FX.passAt > 500)) { FX.passAt = t; try { syncPass(); } catch (e) { /* keep the drawn tiles */ } }
     var w = P.walker, spr = leaderSprite(), vo = m.kind === 'overworld' ? vehOf().on : null;
     if (m.kind === 'overworld') ['ship', 'airship'].forEach(function (k) {
       var q = vehOf()[k]; if (!q) return;
