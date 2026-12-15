@@ -238,9 +238,22 @@ var SagaPlayer = (function () {
     return w;
   }
   function curMap() { return WD.maps[P.shell.map] || mapData(P.shell.map); }
+  // Someone whose only job on the map is to join the party leaves it once they have joined.
+  function npcGone(n) {
+    if (!WD.recruitOf) {
+      WD.recruitOf = {};
+      vals(G.b.story && G.b.story.records && G.b.story.records.evt_).forEach(function (e) {
+        if (!e || e.trigger !== 'talk' || !e.npc) return;
+        (function walk(l) { (l || []).forEach(function (c) { if (c && c.op === 'party' && c.act === 'join' && c.chr) WD.recruitOf[e.npc] = c.chr; if (c && c.op === 'if') { walk(c.then); walk(c['else']); } }); })(
+          [].concat.apply([], (e.pages || []).map(function (pg) { return pg.cmds || []; })));
+      });
+    }
+    var chr = WD.recruitOf[n.id];
+    return !!chr && !!P.st && Array.isArray(P.st.party) && P.st.party.indexOf(chr) >= 0;
+  }
   function npcAt(m, x, y) {
     var list = WD.npcsByMap[m.id] || [];
-    for (var i = 0; i < list.length; i++) { var p = actorPos(list[i]); if (p[0] === x && p[1] === y) return list[i]; }
+    for (var i = 0; i < list.length; i++) { if (npcGone(list[i])) continue; var p = actorPos(list[i]); if (p[0] === x && p[1] === y) return list[i]; }
     return null;
   }
   function featureAt(m, x, y, kind) { for (var i = 0; i < m.features.length; i++) { var f = m.features[i]; if (sameXY(f.at, x, y) && (!kind || f.kind === kind)) return f; } return null; }
@@ -2371,6 +2384,7 @@ var SagaPlayer = (function () {
     try { ET.drawMap(ctx, G.cache, m.drawAs || m, cam, t); } catch (e) { /* a broken tile draws nothing */ }
     var sprites = [];
     (WD.npcsByMap[m.id] || []).forEach(function (n) {
+      if (npcGone(n)) return;
       var at = actorPos(n), a = P.actors[n.id] || {};
       if (at[0] * T + T < cam.x || at[0] * T > cam.x + G.W + T || at[1] * T + T < cam.y || at[1] * T > cam.y + G.H + T * 2) return;
       sprites.push({ y: at[1], draw: function () { var x = at[0] * T + T / 2 - cam.x, y = at[1] * T + T - 1 - cam.y; if (n.sprite && artRec(n.sprite)) { try { ER.draw.sprite(ctx, G.cache, n.sprite, null, t, x, y, { dir: a.dir || n.facing || 'down', pose: 'stand' }); return; } catch (e) { /* marker below */ } } ctx.fillStyle = '#d8c070'; ctx.fillRect(x - 3, y - 10, 6, 10); } });
