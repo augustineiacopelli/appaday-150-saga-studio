@@ -52,7 +52,7 @@
     'mag.ff6': {
       id: 'mag.ff6', role: 'mag', kind: 'damage', label: 'Magic damage, FF6 style',
       expr: 'max(p.floor, floor((power * p.powerMult + a.level * a.mag * power / p.levelDiv) * (p.defBase - min(t.mdef, p.defBase - 1)) / p.defBase))',
-      params: { powerMult: 1.6, levelDiv: 80, defBase: 256, floor: 1 },
+      params: { powerMult: 0.9, levelDiv: 150, defBase: 256, floor: 1 },
       note: 'Spell power dominates. Level and magic add to it, and magic defense scales the total down.'
     },
     'phys.sub': {

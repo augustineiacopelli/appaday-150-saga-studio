@@ -23,7 +23,7 @@
    "file": "engines/engine-battle.js",
    "global": "ENGINE_BATTLE",
    "owner": "146",
-   "sha256": "d2e651194162cf27784175f1a58dfc3c3c00078e73ea2ad31f07237c10356781"
+   "sha256": "8e48d2309001baf049b0d67e8440db5cfee0853f0f4b4a1da8c9501b22619d93"
   },
   {
    "file": "engines/engine-story.js",
@@ -79,8 +79,8 @@
    "path": "forge/146/ws-rules.js",
    "owner": "146",
    "from": "index.html WS:RULES fence",
-   "bytes": 161697,
-   "sha256": "f0543096882bdcce3b604f0fec99db1dcce5ca1fee48a3ce819c6c277dfb86fe"
+   "bytes": 161698,
+   "sha256": "9bd01ffbb6908ae249326f3a5ec10d50ef3cfd5eab6655f661f59fd551a9e7e2"
   },
   {
    "path": "forge/146/ws-rules.css",
@@ -653,8 +653,8 @@
    "path": "engines/engine-battle.js",
    "owner": "149",
    "from": "repository root engine-battle.js",
-   "bytes": 71811,
-   "sha256": "d2e651194162cf27784175f1a58dfc3c3c00078e73ea2ad31f07237c10356781"
+   "bytes": 71812,
+   "sha256": "8e48d2309001baf049b0d67e8440db5cfee0853f0f4b4a1da8c9501b22619d93"
   },
   {
    "path": "engines/engine-story.js",
@@ -674,8 +674,8 @@
    "path": "core/engine-text.js",
    "owner": "derived",
    "from": "the five engine files as strings, plus the ENGINE:BATTLE fence text Kit.engine.source() returns",
-   "bytes": 766194,
-   "sha256": "563e16ecc7bf6f7889e4d7721f763fcc46fecde74b11574ca5c2f0b9eb86756f"
+   "bytes": 766196,
+   "sha256": "af3a7762b8870e95ac13c41b2220cece8ec98aa2c8d442f6ba6dd474244c34af"
   },
   {
    "path": "core/player-text.js",
