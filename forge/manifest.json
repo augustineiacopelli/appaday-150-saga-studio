@@ -681,8 +681,8 @@
    "path": "core/player-text.js",
    "owner": "derived",
    "from": "player/player.js and player/player.css as strings with their sha256, for Build game",
-   "bytes": 201031,
-   "sha256": "9a990424648f37f622c467cce16dc5cf7a224211d6533f7878b7da4452c6daef"
+   "bytes": 202036,
+   "sha256": "969f34d4b893074fff51d6b6196a0bc070ef9ce65cf44c83aab15b91fe79795b"
   }
  ]
 }

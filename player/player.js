@@ -1851,9 +1851,9 @@ var SagaPlayer = (function () {
     else { var bs = (WD.owRec.sites || []).filter(function (x) { return x.chapter === chp && x.role === 'boss'; })[0]; from = bs && bs.entrance; }
     if (!from) return null;
     var dx = cell[0] - from[0], dy = cell[1] - from[1];
-    if (Math.abs(dx) + Math.abs(dy) < 3) return { id: chp, text: 'The road onward is right here.' };
+    if (Math.abs(dx) + Math.abs(dy) < 3) return { id: chp, cells: gate.cells, text: 'The road onward is right here.' };
     var w = compassWord(dx, dy);
-    return { id: chp, text: onMap ? 'The road onward lies to the ' + w + '.' : 'Leave the dungeon. The road onward lies ' + w + ' of its door.' };
+    return { id: chp, cells: gate.cells, text: onMap ? 'The road onward lies to the ' + w + '.' : 'Leave the dungeon. The road onward lies ' + w + ' of its door.' };
   }
   function maybeExitHint() {
     if (!P.shell || P.mode !== 'field') return;
@@ -2353,6 +2353,17 @@ var SagaPlayer = (function () {
       vis.forEach(function (k) {
         if (k.at[0] * T + T < cam.x || k.at[0] * T > cam.x + G.W + T || k.at[1] * T + T < cam.y || k.at[1] * T > cam.y + G.H + T * 2) return;
         sprites.push({ y: k.at[1] + 0.003, draw: function () { drawMark(ctx, k, k.at[0] * T + T / 2 - cam.x, k.at[1] * T + T - 1 - cam.y, t); } });
+      });
+    }
+    if (m.kind === 'overworld') {
+      // A bobbing gold arrow over the road out of the chapter, so the gap in the mountains can be found.
+      if (!FX.passAt || t - FX.passAt > 500) { FX.passAt = t; var eh = null; try { eh = exitHint(); } catch (e) { eh = null; } FX.pass = eh && eh.cells || null; }
+      (FX.pass || []).forEach(function (c) {
+        var px = c[0] * T - cam.x, py = c[1] * T - cam.y, u = G.u;
+        if (px + T < 0 || px > G.W || py + T < 0 || py > G.H) return;
+        var bob = Math.round(Math.sin(t / 220) * 2 * u), cx = px + T / 2, top = py - 5 * u + bob;
+        ctx.fillStyle = '#000000'; ctx.fillRect(cx - 5 * u, top - u, 10 * u, 3 * u); ctx.fillRect(cx - 3 * u, top + 2 * u, 6 * u, 3 * u); ctx.fillRect(cx - u, top + 5 * u, 2 * u, 2 * u);
+        ctx.fillStyle = '#f0d070'; ctx.fillRect(cx - 4 * u, top, 8 * u, u); ctx.fillRect(cx - 2 * u, top + u, 4 * u, 3 * u); ctx.fillRect(cx - u, top + 4 * u, 2 * u, u);
       });
     }
     var w = P.walker, spr = leaderSprite(), vo = m.kind === 'overworld' ? vehOf().on : null;
