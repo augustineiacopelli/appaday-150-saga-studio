@@ -1745,10 +1745,22 @@ var SagaPlayer = (function () {
       });
     }
     var row = el('div', 'sg-btns'), reset = el('button', 'sg-back', 'Optimize'); reset.type = 'button';
-    reset.addEventListener('click', function () { P.shell.gear = {}; P.statusMemo = null; toast('Gear and materia set to the recommended layout.'); equipMenu(mi); });
+    reset.addEventListener('click', function () {
+      // The guild layout, then the best gear each member is allowed, so anything you bought beyond this chapter's tier is worn.
+      P.shell.gear = {};
+      roster().forEach(function (c) {
+        var o = P.shell.gear[c] = { equipment: {} };
+        ['weapon', 'armor', 'accessory'].forEach(function (slot) {
+          var best = null;
+          gearChoices(slot, c).forEach(function (e) { if (!best || num(e.tier, 1) > num(best.tier, 1) || (num(e.tier, 1) === num(best.tier, 1) && num(e.price) > num(best.price))) best = e; });
+          if (best) o.equipment[slot] = best.id;
+        });
+      });
+      P.statusMemo = null; toast('Best gear worn, materia set to the recommended layout.'); equipMenu(mi);
+    });
     row.appendChild(reset);
     pn.body.appendChild(row);
-    pn.body.appendChild(el('p', 'sg-note', 'Gear up to tier ' + chapterTier() + ' is yours this chapter. Optimize restores the layout the guild recommends.'));
+    pn.body.appendChild(el('p', 'sg-note', 'Gear up to tier ' + chapterTier() + ' is yours this chapter. Optimize wears the best gear you can use and lays the materia out as the guild recommends.'));
     openOverlay(pn.win, { kind: 'menu', back: mainMenu });
   }
   // Healing away from a battle: a member list, then a call into ENGINE_BATTLE's own heal math.
