@@ -1888,7 +1888,7 @@ var SagaPlayer = (function () {
     if (!ow || !Array.isArray(ow.gates)) return;
     var W = m.w, held = heldKeys();
     if (!WD.passOrig) WD.passOrig = {};
-    if (!WD.passCells) { WD.passCells = []; for (var q = 0; q < ow.gateAt.length; q++) if (ow.gateAt[q] >= 0 && ow.gates[ow.gateAt[q]] && (ow.gates[ow.gateAt[q]].kind === 'pass' || ow.gates[ow.gateAt[q]].kind === 'landing')) WD.passCells.push(q); }
+    if (!WD.passCells) { WD.passCells = []; for (var q = 0; q < ow.gateAt.length; q++) if (ow.gateAt[q] >= 0 && ow.gates[ow.gateAt[q]] && (ow.gates[ow.gateAt[q]].kind === 'pass' || ow.gates[ow.gateAt[q]].kind === 'landing' || ow.gates[ow.gateAt[q]].kind === 'seawall')) WD.passCells.push(q); }
     var changed = false;
     WD.passCells.forEach(function (i) {
       var cx = i % W, cy = (i - cx) / W, open = EW.overworld.walkable(ow, i, held, false);
