@@ -1008,7 +1008,7 @@ var SagaPlayer = (function () {
   }
   function tally(list) { var c = {}, o = []; list.forEach(function (n) { c[n] = (c[n] || 0) + 1; }); keys(c).forEach(function (n) { o.push(c[n] > 1 ? n + ' x' + c[n] : n); }); return o.join(', '); }
   function walkHeal() {
-    if (recoveryMode() !== 'walk' || P.shell.steps % walkSteps() !== 0) return;
+    if (recoveryMode() !== 'walk' || P.shell.steps % (walkSteps() * 2) !== 0) return;
     var changed = false;
     keys(P.shell.vitals).forEach(function (c) {
       var v = P.shell.vitals[c];
