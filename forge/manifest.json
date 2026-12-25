@@ -471,8 +471,8 @@
    "path": "forge/149/story-quests.js",
    "owner": "149",
    "from": "src/story-quests.js",
-   "bytes": 51654,
-   "sha256": "6939ab841817795b9d41deaa5a5ac38e1f1cd5f4e9540912841c3a20e37bc45f"
+   "bytes": 52592,
+   "sha256": "d266278cba40f100c20c5e1b38b10e1e22dc7b657dd4e69e65f2e05f678480cf"
   },
   {
    "path": "forge/149/story-dialogue.js",
