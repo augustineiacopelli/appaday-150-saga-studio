@@ -77,9 +77,11 @@ var SagaPlayer = (function () {
   function nameOf(id) {
     if (!id) return '';
     var r = rulesRec(id) || worldRec(id) || storyRec(id) || artRec(id);
-    if (r && prefixOf(id) === 'npc_' && /^shop:/.test(String(r.slot || ''))) return r.slot === 'shop:weapon' ? 'Arms merchant' : r.slot === 'shop:armor' ? 'Seed merchant' : 'Item merchant';
+    if (r && shopTitle(r)) return shopTitle(r);
     return r ? (prefixOf(id) === 'chr_' ? firstName(r.name || id) : shortName(r.name || id)) : String(id);
   }
+  // A shopkeeper is named for what the counter sells: arms and armor, seeds, or provisions.
+  function shopTitle(r) { var sl = String(r && r.slot || ''); return /^shop:/.test(sl) ? (sl === 'shop:weapon' ? 'Arms merchant' : sl === 'shop:armor' ? 'Seed merchant' : 'Item merchant') : null; }
   function chapterName(id) { var c = G.chapters.filter(function (x) { return x.id === id; })[0]; return c ? (c.name || id) : ''; }
   function makeCanvas(w, h) { var c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
 
@@ -688,7 +690,7 @@ var SagaPlayer = (function () {
     var r = worldRec(id) || rulesRec(id);
     var por = e.por || (r && r.portrait) || null;
     if (!por && /^chr_/.test(id)) { var p = bySubject('por_', 'chr', id); por = p ? p.id : null; }
-    return { name: r ? (/^chr_/.test(id) ? firstName(r.name || id) : shortName(r.name || id)) : String(id), por: por };
+    return { name: r ? (/^chr_/.test(id) ? firstName(r.name || id) : (shopTitle(r) || shortName(r.name || id))) : String(id), por: por };
   }
   function showText(e) {
     var sp = speakerOf(e), hasPor = !!(sp.por && artRec(sp.por));
