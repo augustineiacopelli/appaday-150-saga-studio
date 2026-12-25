@@ -926,7 +926,7 @@ Events are the map's moments: a cutscene on entering town, an elder who speaks, 
 
 A condition can be **All**, **Any**, or **None** of a group of tests, or one of these: **A flag**, **An item**, **The chapter**, **A quest**, or **Always**. Comparisons are **at least**, **more than**, **exactly**, **not equal to**, **at most**, and **fewer than**. Quest tests are **is at stage**, **is complete**, **has failed**, **has reached stage**, and **has started**.
 
-Each page is a list of commands. There are 21 kinds.
+Each page is a list of commands. There are 25 kinds.
 
 | Group | Commands |
 | --- | --- |
@@ -936,6 +936,11 @@ Each page is a list of commands. There are 21 kinds.
 | Battle and movement | Start a battle, Move someone, Turn someone, Wait |
 | Screen and sound | Fade the screen, Play music, Play a sound |
 | Travel | Change map, Board or leave a vehicle |
+| Scene staging | Place a character, Remove a character, Move the camera, Camera back to the player |
+
+**Scene staging** is how a cutscene looks like a play. **Place a character** puts a character from your Rules on the current map at a cell you choose, drawn with their field sprite. **Move someone** and **Turn someone** work on that character as well as on the player and on people already on the map. **Move the camera** glides the view to a cell and holds it there until **Camera back to the player**. To sail, stand the player at the ship's starting cell, **Board** the ship, then **Move someone** with the player as the mover: the camera follows the ship. **Leave** the ship at the end. Characters placed in a scene are taken away when the scene ends.
+
+The **Scenes** tab writes the same steps as a screenplay. The staging lines are `PLACE Bianca 10,12 left`, `WALK Bianca: left left up 3`, `FACE Bianca up`, `CAMERA 14,8 90`, `CAMERA BACK 60`, `BOARD ship`, `LEAVE ship`, `GOTO Duskfield 10,12 down` and `REMOVE Bianca`. A step is a cell as x,y; a number after a direction repeats it; a number after a camera cell is the frames the glide takes.
 
 The **Empty boss slots** list shows boss events that still have no troop. Choose one for each. The **Playtester** lets you run one event on its own by choosing the **Event to play**, the **Page**, the **Chapter to start in**, and a quest stage, with **Carry on** to continue after it ends. **Play** runs the event, and **Play the golden path** runs the main story from the beginning.
 

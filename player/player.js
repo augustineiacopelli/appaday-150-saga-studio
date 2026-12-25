@@ -583,6 +583,7 @@ var SagaPlayer = (function () {
     IX = null;
     TXT.cur = null;
     if (ix.local) { P.mode = 'field'; if (ix.done) ix.done(); afterQuiet(true); return; }
+    STAGE = {}; CAMFX = null;
     if (r && Array.isArray(r.steps) && !(r.error && r.error.code === 'undecided')) r.steps.forEach(function (s) { P.played.push(s); });
     if (r && r.error && r.error.code !== 'undecided') { P.faults.push(r.error); if (window.console) console.warn('[saga] ' + r.error.code + ': ' + r.error.message); }
     (r && r.faults || []).forEach(function (f) { P.faults.push(f); });
@@ -613,6 +614,7 @@ var SagaPlayer = (function () {
   function sayLocal(speaker, lines, done) { begin({ kind: 'local', local: [{ kind: 'text', speaker: speaker, por: null, lines: lines }], done: done }); }
 
   // ---------------------------------------------------------------- effects
+  var STAGE = {}, CAMFX = null;
   var TXT = { cur: null }, FX = { fade: 0, fadeTo: 0, fadeMs: 0, fadeT: 0, wait: 0, flash: null, banner: null, shake: 0 };
   function present(e, ctx) {
     if (!isObj(e)) { nextEffect(); return; }
@@ -639,8 +641,21 @@ var SagaPlayer = (function () {
       case 'sfx': if (e.sfx) playSfxId(e.sfx); nextEffect(); return;
       case 'face': {
         if (e.who === 'player' || !e.who) { if (P.walker && DIRS[e.dir]) P.walker.dir = e.dir; }
+        else if (STAGE[e.who]) STAGE[e.who].dir = e.dir;
         else { P.actors[e.who] = P.actors[e.who] || {}; P.actors[e.who].dir = e.dir; }
         nextEffect(); return;
+      }
+      case 'spawn': if (Array.isArray(e.at)) STAGE[e.chr] = { chr: e.chr, map: P.shell.map, at: [e.at[0], e.at[1]], dir: DIRS[e.dir] ? e.dir : 'down' }; nextEffect(); return;
+      case 'despawn': delete STAGE[e.chr]; nextEffect(); return;
+      case 'pan': {
+        var pw = P.walker, from = CAMFX && CAMFX.cur ? CAMFX.cur.slice() : [pw ? pw.fx : e.at[0], pw ? pw.fy : e.at[1]];
+        CAMFX = { from: from, to: [e.at[0], e.at[1]], t: 0, ms: clamp(num(e.frames, 60), 1, 600) * 1000 / 60, cur: from.slice() };
+        FX.wait = CAMFX.ms; FX.after = nextEffect; return;
+      }
+      case 'panBack': {
+        if (!CAMFX) { nextEffect(); return; }
+        CAMFX = { from: CAMFX.cur.slice(), to: [0, 0], t: 0, ms: clamp(num(e.frames, 60), 1, 600) * 1000 / 60, cur: CAMFX.cur.slice(), follow: true };
+        FX.wait = CAMFX.ms; FX.after = nextEffect; return;
       }
       case 'moveActor': startMoveActor(e); return;
       case 'changeMap': {
@@ -650,7 +665,17 @@ var SagaPlayer = (function () {
         if (dest) transfer({ map: e.map, at: at, dir: DIRS[e.dir] ? e.dir : P.shell.dir }, { noStory: true, noAuto: true, silent: true });
         nextEffect(); return;
       }
-      case 'vehicle': toast(e.act === 'leave' ? 'You leave the vessel.' : 'A vessel is yours to command.'); nextEffect(); return;
+      case 'vehicle': {
+        var vm = curMap(), vw = P.walker;
+        var vk = e.vehicle || e.kind;
+        if (vm && vm.kind === 'overworld' && vw && (vk === 'ship' || vk === 'airship')) {
+          var vv = vehOf();
+          if (e.act === 'leave') { if (vv.on === vk) { vv[vk] = { x: vw.x, y: vw.y }; vv.on = null; } }
+          else { vv.on = vk; vv[vk] = { x: vw.x, y: vw.y }; }
+          syncShell();
+        } else toast(e.act === 'leave' ? 'You leave the vessel.' : 'A vessel is yours to command.');
+        nextEffect(); return;
+      }
       case 'questStage':
         if (e.changed) toast(e.fail ? 'Quest failed.' : e.done ? 'Quest complete: ' + (e.label || nameOf(e.qst)) : 'Quest: ' + (e.label || nameOf(e.qst)));
         nextEffect(); return;
@@ -671,11 +696,20 @@ var SagaPlayer = (function () {
       // The player walks the path cell by cell, ignoring collision as a cutscene does.
       FX.move = { who: 'player', path: path.slice(), t: 0 };
     } else {
+      if (STAGE[e.who]) { FX.move = { who: e.who, path: path.slice(), t: 0, stage: true }; return; }
       var npc = worldRec(e.who);
       if (!npc || npc.map !== P.shell.map) { nextEffect(); return; }
       P.actors[e.who] = P.actors[e.who] || {};
       FX.move = { who: e.who, path: path.slice(), t: 0 };
     }
+  }
+  // The scene camera glides from where it is to the target, easing at both ends, and either stays there (pan) or hands the
+  // view back to the player (panBack).
+  function stepCam(dt) {
+    var c = CAMFX; c.t = Math.min(c.ms, c.t + dt);
+    var k = c.ms ? c.t / c.ms : 1, e = k * k * (3 - 2 * k), tx = c.follow && P.walker ? P.walker.fx : c.to[0], ty = c.follow && P.walker ? P.walker.fy : c.to[1];
+    c.cur = [c.from[0] + (tx - c.from[0]) * e, c.from[1] + (ty - c.from[1]) * e];
+    if (c.follow && c.t >= c.ms) CAMFX = null;
   }
   function stepMoveActor(dt) {
     var mv = FX.move;
@@ -683,7 +717,8 @@ var SagaPlayer = (function () {
     if (mv.t < STEP_MS) return;
     mv.t = 0;
     var d = mv.path.shift();
-    if (mv.who === 'player') { var w = P.walker; w.dir = d; w.x += DIRS[d][0]; w.y += DIRS[d][1]; w.fx = w.x; w.fy = w.y; syncShell(); }
+    if (mv.stage) { var sa = STAGE[mv.who]; if (sa) { sa.dir = d; sa.at = [sa.at[0] + DIRS[d][0], sa.at[1] + DIRS[d][1]]; } }
+    else if (mv.who === 'player') { var w = P.walker; w.dir = d; w.x += DIRS[d][0]; w.y += DIRS[d][1]; w.fx = w.x; w.fy = w.y; syncShell(); }
     else { var a = P.actors[mv.who], base = actorPos(worldRec(mv.who)); a.dir = d; a.at = [base[0] + DIRS[d][0], base[1] + DIRS[d][1]]; }
     if (!mv.path.length) { FX.move = null; nextEffect(); }
   }
@@ -2360,6 +2395,15 @@ var SagaPlayer = (function () {
 
   // ---------------------------------------------------------------- drawing
   var SPR = { party: null, walk: null };
+  // The field sprite of a character placed on the stage by a scene, found the way the party leader's is.
+  var STAGE_SPR = {};
+  function stageSprite(chr) {
+    if (STAGE_SPR[chr] !== undefined) return STAGE_SPR[chr];
+    var all = artList('spr_').filter(function (s) { return s.mode === 'field'; });
+    var s = all.filter(function (x) { return x.subject && x.subject.kind === 'chr' && x.subject.ref === chr; })[0] || all.filter(function (x) { return x.kind === 'character'; })[0] || null;
+    var out = s ? { s: s, walk: ER.anim.forSprite(G.b.art, s, 'walk') } : null;
+    STAGE_SPR[chr] = out; return out;
+  }
   function leaderSprite() {
     var ids = roster(), lead = ids[0];
     if (SPR.lead === lead && SPR.party !== undefined) return SPR.party;
@@ -2371,6 +2415,7 @@ var SagaPlayer = (function () {
   }
   function camera(m) {
     var T = G.T, w = P.walker, Wpx = m.w * T, Hpx = m.h * T, px = (w ? w.fx : 0) * T + T / 2, py = (w ? w.fy : 0) * T + T / 2;
+    if (CAMFX) { px = CAMFX.cur[0] * T + T / 2; py = CAMFX.cur[1] * T + T / 2; }
     var cx = Wpx <= G.W ? (Wpx - G.W) / 2 : clamp(px - G.W / 2, 0, Wpx - G.W), cy = Hpx <= G.H ? (Hpx - G.H) / 2 : clamp(py - G.H / 2, 0, Hpx - G.H);
     return { x: Math.round(cx), y: Math.round(cy), w: G.W, h: G.H };
   }
@@ -2467,6 +2512,16 @@ var SagaPlayer = (function () {
       var at = actorPos(n), a = P.actors[n.id] || {};
       if (at[0] * T + T < cam.x || at[0] * T > cam.x + G.W + T || at[1] * T + T < cam.y || at[1] * T > cam.y + G.H + T * 2) return;
       sprites.push({ y: at[1], draw: function () { var x = at[0] * T + T / 2 - cam.x, y = at[1] * T + T - 1 - cam.y; if (n.sprite && artRec(n.sprite)) { try { ER.draw.sprite(ctx, G.cache, n.sprite, null, t, x, y, { dir: a.dir || n.facing || 'down', pose: 'stand' }); return; } catch (e) { /* marker below */ } } ctx.fillStyle = '#d8c070'; ctx.fillRect(x - 3, y - 10, 6, 10); } });
+    });
+    keys(STAGE).forEach(function (id) {
+      var a = STAGE[id]; if (!a || a.map !== m.id) return;
+      var ss = stageSprite(id), at = a.at;
+      if (at[0] * T + T < cam.x || at[0] * T > cam.x + G.W + T || at[1] * T + T < cam.y || at[1] * T > cam.y + G.H + T * 2) return;
+      sprites.push({ y: at[1] + 0.005, draw: function () {
+        var x = at[0] * T + T / 2 - cam.x, y = at[1] * T + T - 1 - cam.y;
+        if (ss) { try { ER.draw.sprite(ctx, G.cache, ss.s.id, ss.walk && FX.move && FX.move.who === id ? ss.walk : null, t, x, y, { dir: a.dir || 'down', pose: 'stand' }); return; } catch (e) { /* marker below */ } }
+        ctx.fillStyle = '#e8e0c0'; ctx.fillRect(x - 4, y - 12, 8, 12);
+      } });
     });
     if (m.kind !== 'overworld') {
       var vis = fieldMarks(m);
@@ -2623,6 +2678,7 @@ var SagaPlayer = (function () {
     if (FX.card) stepCard(dt);
     if (FX.shake) { FX.shake.t += dt; if (FX.shake.t >= FX.shake.ms) FX.shake = null; }
     if (FX.move) stepMoveActor(dt);
+    if (CAMFX) stepCam(dt);
     if (TXT.cur && TXT.cur.open < 1) TXT.cur.open = Math.min(1, TXT.cur.open + dt / 140);
     if (TXT.cur && TXT.cur.open >= 1 && TXT.cur.shown < pageChars(TXT.cur)) { TXT.cur.t += dt; TXT.cur.shown = Math.min(pageChars(TXT.cur), TXT.cur.t * (TEXT_CPS[SET.text] || 56) / 1000); }
     if (P.mode === 'battle' && BT) battleStep(dt);
@@ -2912,6 +2968,8 @@ var SagaPlayer = (function () {
       },
       story: function () { return copy(P.st); },
       patchStory: function (fn) { fn(P.st); return copy(P.st); },
+      scene: function (cmds) { begin({ kind: 'test', local: (cmds || []).map(function (c) { var e = copy(c); if (c.op === 'vehicle') e.vehicle = c.kind; e.kind = c.op; delete e.op; return e; }) }); },
+      stage: function () { return { actors: copy(STAGE), cam: CAMFX ? { cur: CAMFX.cur.slice(), follow: !!CAMFX.follow } : null, veh: copy(vehOf()), at: P.walker ? [P.walker.x, P.walker.y] : null }; },
       shell: function () { return copy(P.shell); },
       giveKey: function (k) { P.shell.keys[k] = 1; return true; },
       moves: function () { return movesNow(); },
