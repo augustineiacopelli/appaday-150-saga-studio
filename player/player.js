@@ -500,7 +500,11 @@ var SagaPlayer = (function () {
     if (shop) {
       var open = function () { shopMenu(shop, npc, 'buy'); }, seeds = tradeOf(npc) === 'seeds';
       // The Story's armor shop talk is about coats of mail; this counter sells seeds, so it speaks for itself.
-      if (mv && !seeds) play(mv, open); else sayLocal(npc.id, seeds ? seedLines(npc) : [tradeGreeting(tradeOf(npc))], open);
+      // A quest page (by talk) always plays. The role talk (by dialogue) is the Story's: its armor shop lines are about coats
+      // of mail, so the seed counter replaces them, and the weapon counter adds a word about the armor it also sells.
+      if (mv && mv.by === 'talk') play(mv, open);
+      else if (mv && !seeds) play(mv, tradeOf(npc) === 'arms' ? function () { sayLocal(npc.id, ['I fit armor as well, coats and rings for each of you.'], open); } : open);
+      else sayLocal(npc.id, seeds ? seedLines(npc) : [tradeGreeting(tradeOf(npc))], open);
       return;
     }
     if (npc.role === 'innkeeper') { if (mv) play(mv, function () { innFlow(npc, true); }); else innFlow(npc); return; }
