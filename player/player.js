@@ -1788,7 +1788,7 @@ var SagaPlayer = (function () {
         var lab = el('label', 'sg-field'), sel = el('select', 'sg-select'), cur = m.materia.filter(function (x) { return x.eqp === sl.eqp && x.slot === sl.slot; })[0];
         lab.appendChild(el('span', '', esc(nameOf(sl.eqp) + ', slot ' + (sl.slot + 1) + (sl.links.length ? ' (linked)' : ''))));
         sel.appendChild(new Option('(empty)', ''));
-        owned.forEach(function (id) { if (m.materia.some(function (x) { return x.mat === id && !(x.eqp === sl.eqp && x.slot === sl.slot); })) return; var r = rulesRec(id), others = (placed[id] || []).filter(function (c) { return c !== chr; }), where = others.length && others.length >= seedCopies(id) ? ' (on ' + others.map(nameOf).join(', ') + ')' : ''; sel.appendChild(new Option(r.name + ' [' + (r.kind || 'materia') + ']' + where, id)); });
+        owned.forEach(function (id) { if (m.materia.some(function (x) { return x.mat === id && !(x.eqp === sl.eqp && x.slot === sl.slot); })) return; var r = rulesRec(id), others = (placed[id] || []).filter(function (c) { return c !== chr; }), n = seedCopies(id), where = others.length && others.length >= n ? ' (on ' + others.map(nameOf).join(', ') + ')' : n > 1 ? ' (' + (n - others.length - (cur && cur.mat === id ? 1 : 0)) + ' of ' + n + ' free)' : ''; sel.appendChild(new Option(r.name + ' [' + (r.kind || 'materia') + ']' + where, id)); });
         sel.value = cur ? cur.mat : '';
         sel.addEventListener('change', function () {
           // Editing materia freezes every member's current layout, so moving one stone never shuffles the others.
@@ -1807,15 +1807,6 @@ var SagaPlayer = (function () {
         lab.appendChild(sel);
         pn.body.appendChild(lab);
       });
-    }
-    if (prog === 'materia') {
-      var multi = ownedMateria(P.st.chapter).filter(function (id) { return seedCopies(id) > 1; });
-      if (multi.length) {
-        var held = {}; members.forEach(function (mm) { mm.materia.forEach(function (x) { held[x.mat] = (held[x.mat] || 0) + 1; }); });
-        var stock = el('div', 'sg-note');
-        stock.innerHTML = '<b>Seed copies</b><br>' + multi.map(function (id) { var n = seedCopies(id), u = Math.min(n, held[id] || 0); return esc(nameOf(id)) + ': ' + n + ' owned, ' + u + ' worn, ' + (n - u) + ' spare'; }).join('<br>');
-        pn.body.appendChild(stock);
-      }
     }
     var row = el('div', 'sg-btns'), reset = el('button', 'sg-back', 'Optimize'); reset.type = 'button';
     reset.addEventListener('click', function () {
