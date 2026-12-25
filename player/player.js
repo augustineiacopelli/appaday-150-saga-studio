@@ -77,6 +77,7 @@ var SagaPlayer = (function () {
   function nameOf(id) {
     if (!id) return '';
     var r = rulesRec(id) || worldRec(id) || storyRec(id) || artRec(id);
+    if (r && prefixOf(id) === 'npc_' && /^shop:/.test(String(r.slot || ''))) return r.slot === 'shop:weapon' ? 'Arms merchant' : r.slot === 'shop:armor' ? 'Seed merchant' : 'Item merchant';
     return r ? (prefixOf(id) === 'chr_' ? firstName(r.name || id) : shortName(r.name || id)) : String(id);
   }
   function chapterName(id) { var c = G.chapters.filter(function (x) { return x.id === id; })[0]; return c ? (c.name || id) : ''; }
@@ -494,14 +495,14 @@ var SagaPlayer = (function () {
     P.actors[npc.id].dir = OPPOSITE[w.dir];
     noteTalk(npc.id);
     var mv = talkMove(npc.id), shop = isShopkeeper(npc) ? shopFor(npc) : null;
-    if (shop) { var open = function () { shopMenu(shop, npc, 'buy'); }; if (mv) play(mv, open); else sayLocal(npc.id, ['Welcome! Have a look at what I have.'], open); return; }
+    if (shop) { var open = function () { shopMenu(shop, npc, 'buy'); }; if (mv) play(mv, open); else sayLocal(npc.id, [tradeGreeting(tradeOf(npc))], open); return; }
     if (npc.role === 'innkeeper') { if (mv) play(mv, function () { innFlow(npc, true); }); else innFlow(npc); return; }
     if (mv) { play(mv); return; }
     sayLocal(npc.id, [fallbackLine(npc)]);
   }
   function fallbackLine(npc) {
     var r = String(npc.role || npc.archetype || '');
-    if (/shop|merchant/.test(r) || /^shop/.test(npc.slot || '')) return 'Welcome! Your guild keeps your gear current, so there is nothing here you lack.';
+    if (/shop|merchant/.test(r) || /^shop/.test(npc.slot || '')) return tradeGreeting(tradeOf(npc));
     if (/guard/.test(r)) return 'Keep your wits about you beyond the walls.';
     if (/priest|church/.test(r) || npc.slot === 'church') return 'May the light keep you on your road.';
     if (/elder/.test(r)) return 'The old roads remember every traveler.';
@@ -915,13 +916,32 @@ var SagaPlayer = (function () {
     keys(P && P.st && P.st.items || {}).forEach(function (m) { if (/^mat_/.test(m) && num(P.st.items[m], 0) > 0 && !seen[m] && rulesRec(m)) { seen[m] = 1; out.push(m); } });
     return out;
   }
-  function gearChoices(slot, chr) {
-    var c = rulesRec(chr), tier = chapterTier();
+  // Gear is owned per copy. Every member is issued the best gear of the chapter's tier for free (their own copy, which no one
+  // else can borrow). Anything else, a second set or gear above the tier, has to be bought once for each person who wears it.
+  function issuedId(chr, slot) { var c = rulesRec(chr), e = bestGear(slot, c && c.weaponClass, chapterTier()); return e ? e.id : null; }
+  function ownedGear() {
+    if (!isObj(P.shell.owned)) { P.shell.owned = {}; keys(P.shell.bought).forEach(function (id) { if (P.shell.bought[id]) P.shell.owned[id] = 1; }); }
+    return P.shell.owned;
+  }
+  // What a member may wear in a slot, given the bought copies the others already use (claim: id to count).
+  function gearChoicesFor(slot, chr, claim) {
+    var c = rulesRec(chr), iss = issuedId(chr, slot), own = ownedGear();
     return rulesList('eqp_').filter(function (e) {
-      if (e.slot !== slot || (num(e.tier, 1) > tier && !(P.shell.bought && P.shell.bought[e.id]))) return false;
-      return !(slot === 'weapon' && e.weaponClass && c && c.weaponClass && String(e.weaponClass).toLowerCase() !== String(c.weaponClass).toLowerCase());
+      if (e.slot !== slot) return false;
+      if (slot === 'weapon' && e.weaponClass && c && c.weaponClass && String(e.weaponClass).toLowerCase() !== String(c.weaponClass).toLowerCase()) return false;
+      return e.id === iss || num(own[e.id], 0) - num(claim && claim[e.id], 0) > 0;
     });
   }
+  // Bought copies in use right now, by everyone except skip (a character id, or null for all).
+  function gearClaims(skip) {
+    var claim = {};
+    partyBase().forEach(function (m) {
+      if (m.chr === skip) return;
+      m.equipment.forEach(function (id) { var e = rulesRec(id); if (e && id !== issuedId(m.chr, e.slot)) claim[id] = (claim[id] || 0) + 1; });
+    });
+    return claim;
+  }
+  function gearChoices(slot, chr) { return gearChoicesFor(slot, chr, gearClaims(chr)); }
   // The party ENGINE_BATTLE fights with: buildParty for the chapter, then the person's own edits where they are still
   // valid (gear within the chapter's tier and the character's weapon class, materia the party owns, each stone once).
   // Charter battle options: recovery is battle (full refill after each battle, the default), items (only magic and items heal)
@@ -1022,14 +1042,16 @@ var SagaPlayer = (function () {
     var chId = P.st.chapter, ms = buildParty(chId, roster()), owned = ownedMateria(chId), used = {};
     var anyEdit = ms.some(function (m) { return isObj(P.shell.gear[m.chr]); });
     if (!anyEdit) return ms;
+    var claim = {};
     ms.forEach(function (m) {
       var o = P.shell.gear[m.chr];
       if (!isObj(o)) return;
       if (isObj(o.equipment)) {
         ['weapon', 'armor', 'accessory'].forEach(function (slot) {
           if (!(slot in o.equipment)) return;
-          var want = o.equipment[slot], ok = want === null || gearChoices(slot, m.chr).some(function (e) { return e.id === want; });
+          var want = o.equipment[slot], ok = want === null || gearChoicesFor(slot, m.chr, claim).some(function (e) { return e.id === want; });
           if (!ok) return;
+          if (want && want !== issuedId(m.chr, slot)) claim[want] = (claim[want] || 0) + 1;
           m.equipment = m.equipment.filter(function (id) { var e = rulesRec(id); return e && e.slot !== slot; });
           if (want) m.equipment.push(want);
         });
@@ -1556,7 +1578,7 @@ var SagaPlayer = (function () {
   // ---------------------------------------------------------------- shops: buy and sell
   // A Rules shop (shp_) lists what it stocks. The town a shopkeeper stands in picks the shop: the one whose chapter is the
   // town's or the nearest one before it. The keeper's own trade (item, weapon, armor) picks which of its wares are on the
-  // counter. Items go into the pack, bought gear is kept in shell.bought and may be worn above the chapter's tier.
+  // counter. Items go into the pack, bought gear is kept per copy in shell.owned, one copy for each person who wears it.
   function isShopkeeper(npc) { return /^shop/.test(String(npc.slot || npc.role || '')); }
   function totalGil() { return num(P.st.gil, 0) + num(P.shell.purse.gil, 0); }
   function spendGil(n) {
@@ -1570,29 +1592,39 @@ var SagaPlayer = (function () {
     shops.forEach(function (sh) { var i = G.chIdx[sh.chapterAvailable]; i = i == null ? 0 : i; if (i <= at && i >= bi) { best = sh; bi = i; } });
     return best || shops[0];
   }
+  // Every shop sells one kind of thing. The town's three counters are: items (shop:item), arms and armor (shop:weapon), and
+  // seeds (shop:armor, whose counter the world draws but which sells seeds). Nothing with a price of 0 is ever on a counter.
+  function tradeOf(npc) {
+    var t = String(npc.slot || npc.role || '').replace(/^shop:?/, '');
+    return t === 'weapon' ? 'arms' : t === 'armor' ? 'seeds' : 'items';
+  }
+  function tradeLabel(trade) { return trade === 'arms' ? 'Arms and Armor' : trade === 'seeds' ? 'Seeds' : 'Provisions'; }
+  function tradeGreeting(trade) {
+    return trade === 'arms' ? 'Welcome! Blades, staves, coats and rings, fitted for the road. Bring coin and I will fit each of you.'
+      : trade === 'seeds' ? 'Welcome! Seeds for the lantern road. Each one wakes a gift in whoever carries it.'
+      : 'Welcome! Bread, ale and tonics to keep you on your feet. Have a look.';
+  }
+  function inTrade(r, trade) {
+    if (num(r.price, 0) <= 0) return false;
+    if (/^eqp_/.test(r.id)) return trade === 'arms';
+    if (/^mat_/.test(r.id)) return trade === 'seeds';
+    return trade === 'items' && r.kind !== 'key';
+  }
   function shopWares(shop, npc) {
-    var trade = String(npc.slot || npc.role || '').replace(/^shop:?/, ''), rows = [];
-    (shop.inventory || []).forEach(function (l) { var r = l && rulesRec(l.item); if (r) rows.push(r); });
-    var mine = rows.filter(function (r) {
-      var eq = /^eqp_/.test(r.id);
-      if (trade === 'weapon') return eq && r.slot === 'weapon';
-      if (trade === 'armor') return eq && r.slot !== 'weapon';
-      if (trade === 'item') return !eq;
-      return true;
-    });
-    var out = (mine.length ? mine : rows).filter(function (r) { return !/^eqp_/.test(r.id) || !gearOwned(r); });
-    if (trade === 'weapon' || trade === 'armor') {
-      var up = rulesList('eqp_').filter(function (r) { return (trade === 'weapon') === (r.slot === 'weapon') && num(r.price, 0) > 0 && !gearOwned(r); });
+    var trade = tradeOf(npc), out = [];
+    (shop.inventory || []).forEach(function (l) { var r = l && rulesRec(l.item); if (r && inTrade(r, trade) && out.indexOf(r) < 0) out.push(r); });
+    if (trade === 'arms') {
+      var up = rulesList('eqp_').filter(function (r) { return num(r.price, 0) > 0 && num(r.tier, 1) > chapterTier(); });
       var nt = 99; up.forEach(function (r) { nt = Math.min(nt, num(r.tier, 1)); });
       up.forEach(function (r) { if (num(r.tier, 1) === nt && out.indexOf(r) < 0) out.push(r); });
     }
     return out;
   }
-  function gearOwned(r) { return num(r.tier, 1) <= chapterTier() || !!(P.shell.bought && P.shell.bought[r.id]); }
+  function gearCopies(r) { return num(ownedGear()[r.id], 0); }
   function statText(r) { return r.stats ? keys(r.stats).map(function (k) { return k + ' +' + r.stats[k]; }).join(', ') : ''; }
   function shopMenu(shop, npc, tab) {
-    var pn = panel(shop.name || 'Shop', function () { closeOverlay(); }), wares = shopWares(shop, npc);
-    P.shell.bought = P.shell.bought || {};
+    var pn = panel((shop.name || 'Shop') + ', ' + tradeLabel(tradeOf(npc)), function () { closeOverlay(); }), wares = shopWares(shop, npc);
+    ownedGear();
     pn.body.appendChild(el('p', 'sg-dim', esc(totalGil() + ' gil')));
     var tabs = el('div', 'sg-btns');
     ['buy', 'sell'].forEach(function (t) {
@@ -1604,14 +1636,14 @@ var SagaPlayer = (function () {
     var pack = packCounts(), n = 0;
     if (tab === 'buy') {
       wares.forEach(function (r) {
-        var eq = /^eqp_/.test(r.id), price = Math.max(0, num(r.price, 0)), have = eq ? gearOwned(r) : num(pack[r.id], 0);
-        var sub = price + ' gil' + (eq ? (statText(r) ? ', ' + statText(r) : '') + (have ? ', owned' : '') : ', have ' + have);
+        var eq = /^eqp_/.test(r.id), price = Math.max(0, num(r.price, 0)), have = eq ? gearCopies(r) : num(pack[r.id], 0);
+        var sub = price + ' gil' + (eq ? (statText(r) ? ', ' + statText(r) : '') + ', have ' + have : ', have ' + have);
         pn.body.appendChild(item(r.name || r.id, sub, function () {
           if (totalGil() < price) { toast('Not enough gil.'); return; }
           spendGil(price);
-          if (eq) P.shell.bought[r.id] = 1; else P.shell.purse.loot[r.id] = num(P.shell.purse.loot[r.id], 0) + 1;
+          if (eq) P.shell.owned[r.id] = num(P.shell.owned[r.id], 0) + 1; else P.shell.purse.loot[r.id] = num(P.shell.purse.loot[r.id], 0) + 1;
           P.statusMemo = null; sfx('ui', 'confirm'); toast('Bought ' + (r.name || r.id) + '.'); autosave(); shopMenu(shop, npc, 'buy');
-        }, { disabled: (eq && have) || totalGil() < price }));
+        }, { disabled: totalGil() < price }));
         n++;
       });
       var asks = []; try { asks = ES.objectives.shop(P.st, G.game.idx, npc.id); } catch (e) { asks = []; }
@@ -1633,16 +1665,17 @@ var SagaPlayer = (function () {
           packTake(id, 1); P.shell.purse.gil += val; sfx('ui', 'confirm'); toast('Sold ' + (r.name || id) + '.'); autosave(); shopMenu(shop, npc, 'sell');
         })); n++;
       });
-      keys(P.shell.bought).forEach(function (id) {
-        var r = rulesRec(id); if (!r || num(r.price, 0) < 2) return;
-        var worn = roster().some(function (c) { var o = P.shell.gear[c]; return isObj(o) && isObj(o.equipment) && o.equipment[r.slot] === id; });
-        var val = Math.floor(num(r.price, 0) / 2);
-        pn.body.appendChild(item(r.name || id, val + ' gil' + (worn ? ', worn' : ''), function () {
-          delete P.shell.bought[id]; P.shell.purse.gil += val; P.statusMemo = null; sfx('ui', 'confirm'); toast('Sold ' + (r.name || id) + '.'); autosave(); shopMenu(shop, npc, 'sell');
-        }, { disabled: worn })); n++;
+      var inUse = gearClaims(null);
+      keys(ownedGear()).forEach(function (id) {
+        var r = rulesRec(id), have = num(P.shell.owned[id], 0); if (!r || have < 1 || num(r.price, 0) < 2) return;
+        var spare = have - num(inUse[id], 0), val = Math.floor(num(r.price, 0) / 2);
+        pn.body.appendChild(item(r.name || id, val + ' gil each, have ' + have + (spare < 1 ? ', all worn' : ''), function () {
+          P.shell.owned[id] = have - 1; if (P.shell.owned[id] < 1) delete P.shell.owned[id];
+          P.shell.purse.gil += val; P.statusMemo = null; sfx('ui', 'confirm'); toast('Sold ' + (r.name || id) + '.'); autosave(); shopMenu(shop, npc, 'sell');
+        }, { disabled: spare < 1 })); n++;
       });
     }
-    if (!n) pn.body.appendChild(el('p', 'sg-note', tab === 'buy' ? 'Nothing is for sale here.' : 'You have nothing this shop will buy.'));
+    if (!n) pn.body.appendChild(el('p', 'sg-note', tab === 'buy' ? 'Nothing is for sale here yet.' : 'You have nothing this shop will buy.'));
     openOverlay(pn.win, { kind: 'menu', back: function () { closeOverlay(); } });
     live((shop.name || 'Shop') + ', ' + tab + '.');
   }
@@ -1760,7 +1793,7 @@ var SagaPlayer = (function () {
     });
     row.appendChild(reset);
     pn.body.appendChild(row);
-    pn.body.appendChild(el('p', 'sg-note', 'Gear up to tier ' + chapterTier() + ' is yours this chapter. Optimize wears the best gear you can use and lays the materia out as the guild recommends.'));
+    pn.body.appendChild(el('p', 'sg-note', 'Each member is issued tier ' + chapterTier() + ' gear. Anything else must be bought once for each person who wears it. Optimize wears the best gear you own and lays the materia out as the guild recommends.'));
     openOverlay(pn.win, { kind: 'menu', back: mainMenu });
   }
   // Healing away from a battle: a member list, then a call into ENGINE_BATTLE's own heal math.
