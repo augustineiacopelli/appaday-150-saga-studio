@@ -495,7 +495,12 @@ var SagaPlayer = (function () {
     P.actors[npc.id].dir = OPPOSITE[w.dir];
     noteTalk(npc.id);
     var mv = talkMove(npc.id), shop = isShopkeeper(npc) ? shopFor(npc) : null;
-    if (shop) { var open = function () { shopMenu(shop, npc, 'buy'); }; if (mv) play(mv, open); else sayLocal(npc.id, [tradeGreeting(tradeOf(npc))], open); return; }
+    if (shop) {
+      var open = function () { shopMenu(shop, npc, 'buy'); }, seeds = tradeOf(npc) === 'seeds';
+      // The Story's armor shop talk is about coats of mail; this counter sells seeds, so it speaks for itself.
+      if (mv && !seeds) play(mv, open); else sayLocal(npc.id, seeds ? seedLines(npc) : [tradeGreeting(tradeOf(npc))], open);
+      return;
+    }
     if (npc.role === 'innkeeper') { if (mv) play(mv, function () { innFlow(npc, true); }); else innFlow(npc); return; }
     if (mv) { play(mv); return; }
     sayLocal(npc.id, [fallbackLine(npc)]);
@@ -1603,6 +1608,15 @@ var SagaPlayer = (function () {
     return trade === 'arms' ? 'Welcome! Blades, staves, coats and rings, fitted for the road. Bring coin and I will fit each of you.'
       : trade === 'seeds' ? 'Welcome! Seeds for the lantern road. Each one wakes a gift in whoever carries it.'
       : 'Welcome! Bread, ale and tonics to keep you on your feet. Have a look.';
+  }
+  function seedLines(npc) {
+    var town = ''; try { town = placeName(curMap()); } catch (e) { town = ''; }
+    var v = [
+      ['Seeds are the quiet gift of the lantern road' + (town ? ', and ' + town + ' has its share' : '') + '.', 'Carry one and its craft wakes in you, battle by battle.'],
+      ['Every seed holds a craft, waiting for the right hands.', 'Choose well, and set them in your gear.'],
+      ['Fresh seeds, gathered along the road' + (town ? ' to ' + town : '') + '.', 'Link one to another and see what grows.']
+    ];
+    return v[hash32(String(npc.id)) % v.length];
   }
   function inTrade(r, trade) {
     if (num(r.price, 0) <= 0) return false;
