@@ -90,6 +90,7 @@ module.exports = [
     { t: 'table', head: ['Tab', 'What it holds'], rows: [
       ['Start', 'The **World seed**, a **Reroll** button for a new one, and **Lay out again** to rebuild with the current settings.'],
       ['World', 'The map itself and its controls.'],
+      ['Progression card', 'On the Start tab. Its **Hideaways** switch adds one small cave to every chapter, placed at the far end of the region, away from the roads. A hideaway is kept for side quests: it does not appear on the in game world map, or in the airship list, until the party has walked into it. Switch it on, choose **Lay out again**, then generate the world again. Leave it off and nothing changes.'],
       ['Sites', 'Every place on the map and a preview of each.'],
       ['Encounters', 'Where and how often battles happen.'],
       ['Validation', 'The proof that the world can be finished.'],
@@ -169,6 +170,11 @@ module.exports = [
       ['Add a failure rule', 'Defines when the quest is failed.'],
       ['Reset to generated', 'Throws your changes away and goes back to what the Studio built.']
     ] },
+    { t: 'h3', x: 'Objectives and longer side quests' },
+    { t: 'p', x: 'A side quest can ask for more than one thing. Each **objective** is one of: defeat a troop a number of times, collect an item (from a troop, a chest, or a shopkeeper), speak with a person, walk into a map, or hand an item to a person. The giver will not take the quest in until every objective is met, and the journal lists what is left.' },
+    { t: 'p', x: 'Set **Only after objective number** on an objective to put steps in order. Counting from 1 down the list, that objective does not count until the one it names is met, so the player must speak to the first person before the second one counts. The giver reminds the player in order ("Speak with the innkeeper in Duskfield. Then speak with the priest in Duskfield."), and the journal marks a waiting step **Later**. A chest still gives its quest item whenever it is opened.' },
+    { t: 'callout', kind: 'tip', title: 'Making a quest worth doing', x: 'A good side quest has three or four steps: two or three people to speak with in order, then the thing they sent you to find, take, or fight. Give each person a line about the quest by adding a dialogue page that shows only while the quest is at that stage. A **hideaway** is a good last stop, because a **Go to a map** objective sends the player somewhere they have to look for.' },
+    { t: 'p', x: 'The giver speaks in their own voice, so write the quest\'s offer as the giver would say it, in the first person. The Studio never reads a quest note aloud, and a chapter opener never reads the chapter summary aloud, because both are written as plot notes about the story, not as things a character says.' },
     { t: 'h3', x: 'Dialogue' },
     { t: 'p', x: 'A conversation is a graph of nodes. Each node has the **Lines** spoken, any **effects**, and **What comes next**. **Update dialogue** and **Add dialogue** manage the list, and **+ Node** and **Rename** edit one conversation. The **Dialogue speaker** field names who is talking, and **Draft with Claude** writes a first pass if you have a key. **Preview** shows how it reads, and **Run from the start** plays it through.' },
     { t: 'table', head: ['Effect', 'What it does'], rows: [

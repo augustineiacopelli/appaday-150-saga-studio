@@ -152,7 +152,7 @@ Run order for engine changes: Day 146 first, then `node build.js --revendor` in 
 
 ## Later additions
 
-Quest objectives and rest items. The player counts won fights, talks, entered maps and handed over items toward open quests, rolls the dropped quest items, gives a quest item when its chest is opened, adds a quest item to a shopkeeper's counter while the quest is open, adds a Seed given by a quest to the party's Seeds, shows what is left to do under each active quest in the Journal, and lets the player use a rest item on the whole party in one step, with HP and MP gains in the toast.
+Quest objectives and rest items. The player counts won fights, talks, entered maps and handed over items toward open quests, rolls the dropped quest items, gives a quest item when its chest is opened, adds a quest item to a shopkeeper's counter while the quest is open, adds a Seed given by a quest to the party's Seeds, shows what is left to do under each active quest in the Journal, and lets the player use a rest item on the whole party in one step, with HP and MP gains in the toast. An objective may wait on an earlier one (the journal marks it Later). Gear and Seeds are owned by copy: each member is issued the starting gear, extras are bought once for each wearer, a Seed can be worn once by each person, and the Equip screen shows how many copies of a Seed are free. Each counter sells one kind of stock (Item, Arms, or Seed merchant), nothing priced 0 is ever shown, and a hideaway stays off the world map and the airship list until the party walks into it.
 
 Vehicles and chests. Dungeon grants give the ship and the airship, chests hold gil or a consumable, and the route planner reaches a person across a counter, table or altar.
 

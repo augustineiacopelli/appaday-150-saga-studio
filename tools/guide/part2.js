@@ -294,6 +294,8 @@ module.exports = [
       ['Troop', 'Preemptive chance', 'No', '0 to 1.'],
       ['Shop', 'Inventory', 'No', 'Each entry is an Item and an optional Price override.'],
       ['Shop', 'Available from chapter', 'No', 'The chapter from which the shop stocks these things.'],
+      ['Shop', 'One kind of stock', 'Checked', 'Stock only items, only weapons and armor, or only seeds. The Studio warns about a mixed shop, and the game names each counter after what it sells (Item, Arms, or Seed merchant) and has the merchant talk about that stock.'],
+      ['Shop', 'Price above 0', 'Checked', 'Everything a shop stocks needs a price above 0. The game never shows something priced 0 in a shop. The Studio also warns when no shop sells a priced Seed, because each town should have somewhere to buy seeds.'],
       ['Weather state', 'Real world phenomenon', 'Yes (limit 80)', 'For example supercell thunderstorm or radiation fog.'],
       ['Weather state', 'Element multipliers', 'No', 'A multiplier from 0 to 5 for each element. One is normal.'],
       ['Weather state', 'Encounter modifiers', 'No', 'An Encounter rate (0 to 5, one is normal) and Family weights (0 to 10) that change which enemies appear.']
