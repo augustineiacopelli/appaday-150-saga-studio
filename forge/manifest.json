@@ -485,8 +485,8 @@
    "path": "forge/149/story-events.js",
    "owner": "149",
    "from": "src/story-events.js",
-   "bytes": 76271,
-   "sha256": "2cfa1a8bdffe65d913dcd3abb073d00c8479adfa955a0530603dcb844953f673"
+   "bytes": 76398,
+   "sha256": "b2870f608980e869319e2885df36a6ac1daf6b8444bb7f81a40f0a93e1170b62"
   },
   {
    "path": "forge/149/story-scenes.js",
