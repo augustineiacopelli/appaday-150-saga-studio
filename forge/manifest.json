@@ -471,15 +471,15 @@
    "path": "forge/149/story-quests.js",
    "owner": "149",
    "from": "src/story-quests.js",
-   "bytes": 50150,
-   "sha256": "35617b1dbdb40486ad8fa0970d432035725d4fd93432620faf752351e9ee08ea"
+   "bytes": 51654,
+   "sha256": "6939ab841817795b9d41deaa5a5ac38e1f1cd5f4e9540912841c3a20e37bc45f"
   },
   {
    "path": "forge/149/story-dialogue.js",
    "owner": "149",
    "from": "src/story-dialogue.js",
-   "bytes": 65192,
-   "sha256": "2770d993ecf5b4dcf4b18cf66de7eec2021a2edb41f5c52eb4c9f4fcbaa634dd"
+   "bytes": 65239,
+   "sha256": "09fca2af8abe18637d41cf72aaaf1f9777dff9ed05e0fed3dafa7e41a1a89b17"
   },
   {
    "path": "forge/149/story-events.js",
@@ -506,8 +506,8 @@
    "path": "forge/149/story-checks.js",
    "owner": "149",
    "from": "src/story-checks.js",
-   "bytes": 34193,
-   "sha256": "61fe8debb08426fe4cac0806ded4e4c721b888f746d29cd91a76472877bc4b97"
+   "bytes": 34228,
+   "sha256": "01f3d2b96b2a5046beb92075311646de07b5c7c25f412f5c9c542654425865a9"
   },
   {
    "path": "forge/149/story-day150.js",
