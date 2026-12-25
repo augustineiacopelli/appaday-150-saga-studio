@@ -923,9 +923,16 @@ var SagaPlayer = (function () {
     var at = G.chIdx[chId] != null ? G.chIdx[chId] : 0, seen = {}, out = [];
     G.chapters.forEach(function (c, i) { if (i > at) return; var e = epsFor(c.id); (e && e.materiaSet || []).forEach(function (m) { if (!seen[m] && rulesRec(m)) { seen[m] = 1; out.push(m); } }); });
     keys(P && P.shell && P.shell.purse && P.shell.purse.seeds || {}).forEach(function (m) { if (!seen[m] && rulesRec(m)) { seen[m] = 1; out.push(m); } });
+    keys(P && P.shell && P.shell.purse && P.shell.purse.loot || {}).forEach(function (m) { if (/^mat_/.test(m) && num(P.shell.purse.loot[m], 0) > 0 && !seen[m] && rulesRec(m)) { seen[m] = 1; out.push(m); } });
     // A Seed a quest hands over (a giveItem of a mat_) lives in the story state's items.
     keys(P && P.st && P.st.items || {}).forEach(function (m) { if (/^mat_/.test(m) && num(P.st.items[m], 0) > 0 && !seen[m] && rulesRec(m)) { seen[m] = 1; out.push(m); } });
     return out;
+  }
+  // Seeds are owned per copy too: the chapter's own stone, plus every one found, bought or handed over. Each copy sits in one slot.
+  function seedCopies(id) {
+    var at = G.chIdx[P.st.chapter] != null ? G.chIdx[P.st.chapter] : 0, n = 0, pu = P.shell.purse || {};
+    G.chapters.forEach(function (c, i) { if (i > at || n) return; var e = epsFor(c.id); if (e && (e.materiaSet || []).indexOf(id) >= 0) n = 1; });
+    return n + num(pu.seeds && pu.seeds[id], 0) + num(pu.loot && pu.loot[id], 0) + num(P.st && P.st.items && P.st.items[id], 0);
   }
   // Gear is owned per copy. Every member is issued the best gear of the chapter's tier for free (their own copy, which no one
   // else can borrow). Anything else, a second set or gear above the tier, has to be bought once for each person who wears it.
@@ -1028,8 +1035,7 @@ var SagaPlayer = (function () {
         if (hash32(G.slug + '|drop|' + n + '|' + P.shell.steps + '|' + mi + '|' + di) % 10000 < Math.round(num(d.chance, 0) * 10000)) {
           if (/^mat_/.test(d.item)) {
             P.shell.purse.seeds = P.shell.purse.seeds || {};
-            if (P.shell.purse.seeds[d.item] || ownedMateria(P.st.chapter).indexOf(d.item) >= 0) return;
-            P.shell.purse.seeds[d.item] = 1; got.push(nameOf(d.item) + ' (Seed)'); return;
+            P.shell.purse.seeds[d.item] = num(P.shell.purse.seeds[d.item], 0) + 1; got.push(nameOf(d.item) + ' (Seed)'); return;
           }
           P.shell.purse.loot[d.item] = num(P.shell.purse.loot[d.item], 0) + 1; got.push(nameOf(d.item));
         }
@@ -1076,10 +1082,10 @@ var SagaPlayer = (function () {
       ms.forEach(function (m, mi) {
         var o = P.shell.gear[m.chr];
         (o && Array.isArray(o.materia) ? o.materia : []).forEach(function (pl) {
-          if (!pl || owned.indexOf(pl.mat) < 0 || used[pl.mat]) return;
+          if (!pl || owned.indexOf(pl.mat) < 0 || num(used[pl.mat], 0) >= seedCopies(pl.mat)) return;
           var sl = slots.filter(function (s) { return s.mi === mi && s.eqp === pl.eqp && s.slot === pl.slot && !s.used; })[0];
           if (!sl) return;
-          sl.used = true; used[pl.mat] = 1;
+          sl.used = true; used[pl.mat] = num(used[pl.mat], 0) + 1;
           m.materia.push({ eqp: pl.eqp, slot: pl.slot, mat: pl.mat, ap: 0 });
         });
       });
@@ -1656,12 +1662,12 @@ var SagaPlayer = (function () {
     var pack = packCounts(), n = 0;
     if (tab === 'buy') {
       wares.forEach(function (r) {
-        var eq = /^eqp_/.test(r.id), price = Math.max(0, num(r.price, 0)), have = eq ? gearCopies(r) : num(pack[r.id], 0);
+        var eq = /^eqp_/.test(r.id), price = Math.max(0, num(r.price, 0)), have = eq ? gearCopies(r) : /^mat_/.test(r.id) ? seedCopies(r.id) : num(pack[r.id], 0);
         var sub = price + ' gil' + (eq ? (statText(r) ? ', ' + statText(r) : '') + ', have ' + have : ', have ' + have);
         pn.body.appendChild(item(r.name || r.id, sub, function () {
           if (totalGil() < price) { toast('Not enough gil.'); return; }
           spendGil(price);
-          if (eq) P.shell.owned[r.id] = num(P.shell.owned[r.id], 0) + 1; else P.shell.purse.loot[r.id] = num(P.shell.purse.loot[r.id], 0) + 1;
+          if (eq) P.shell.owned[r.id] = num(P.shell.owned[r.id], 0) + 1; else if (/^mat_/.test(r.id)) { P.shell.purse.seeds = P.shell.purse.seeds || {}; P.shell.purse.seeds[r.id] = num(P.shell.purse.seeds[r.id], 0) + 1; } else P.shell.purse.loot[r.id] = num(P.shell.purse.loot[r.id], 0) + 1;
           P.statusMemo = null; sfx('ui', 'confirm'); toast('Bought ' + (r.name || r.id) + '.'); autosave(); shopMenu(shop, npc, 'buy');
         }, { disabled: totalGil() < price }));
         n++;
@@ -1776,19 +1782,24 @@ var SagaPlayer = (function () {
     if (prog === 'materia') {
       pn.body.appendChild(el('h3', '', 'Materia'));
       var slots = slotsOf([m]), owned = ownedMateria(P.st.chapter), placed = {};
-      members.forEach(function (mm) { mm.materia.forEach(function (x) { placed[x.mat] = mm.chr; }); });
+      members.forEach(function (mm) { mm.materia.forEach(function (x) { (placed[x.mat] = placed[x.mat] || []).push(mm.chr); }); });
       if (!slots.length) pn.body.appendChild(el('p', 'sg-dim', 'This gear has no materia slots.'));
       slots.forEach(function (sl) {
         var lab = el('label', 'sg-field'), sel = el('select', 'sg-select'), cur = m.materia.filter(function (x) { return x.eqp === sl.eqp && x.slot === sl.slot; })[0];
         lab.appendChild(el('span', '', esc(nameOf(sl.eqp) + ', slot ' + (sl.slot + 1) + (sl.links.length ? ' (linked)' : ''))));
         sel.appendChild(new Option('(empty)', ''));
-        owned.forEach(function (id) { var r = rulesRec(id), where = placed[id] && placed[id] !== chr ? ' (on ' + nameOf(placed[id]) + ')' : ''; sel.appendChild(new Option(r.name + ' [' + (r.kind || 'materia') + ']' + where, id)); });
+        owned.forEach(function (id) { var r = rulesRec(id), others = (placed[id] || []).filter(function (c) { return c !== chr; }), where = others.length && others.length >= seedCopies(id) ? ' (on ' + others.map(nameOf).join(', ') + ')' : seedCopies(id) > 1 ? ' (x' + seedCopies(id) + ')' : ''; sel.appendChild(new Option(r.name + ' [' + (r.kind || 'materia') + ']' + where, id)); });
         sel.value = cur ? cur.mat : '';
         sel.addEventListener('change', function () {
           // Editing materia freezes every member's current layout, so moving one stone never shuffles the others.
           members.forEach(function (mm) { var o = P.shell.gear[mm.chr]; if (!isObj(o)) o = P.shell.gear[mm.chr] = {}; if (!Array.isArray(o.materia)) o.materia = mm.materia.map(function (x) { return { eqp: x.eqp, slot: x.slot, mat: x.mat }; }); });
           var v = sel.value;
-          members.forEach(function (mm) { var o = P.shell.gear[mm.chr]; o.materia = o.materia.filter(function (x) { return !(v && x.mat === v) && !(mm.chr === chr && x.eqp === sl.eqp && x.slot === sl.slot); }); });
+          members.forEach(function (mm) { var o = P.shell.gear[mm.chr]; o.materia = o.materia.filter(function (x) { return !(mm.chr === chr && x.eqp === sl.eqp && x.slot === sl.slot); }); });
+          if (v) {
+            var held = [];
+            members.forEach(function (mm) { P.shell.gear[mm.chr].materia.forEach(function (x) { if (x.mat === v) held.push({ mm: mm, x: x }); }); });
+            if (held.length >= seedCopies(v)) { var vic = held[0]; P.shell.gear[vic.mm.chr].materia = P.shell.gear[vic.mm.chr].materia.filter(function (x) { return x !== vic.x; }); }
+          }
           if (v) P.shell.gear[chr].materia.push({ eqp: sl.eqp, slot: sl.slot, mat: v });
           P.statusMemo = null;
           equipMenu(mi);
