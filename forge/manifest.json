@@ -29,7 +29,7 @@
    "file": "engines/engine-story.js",
    "global": "ENGINE_STORY",
    "owner": "149",
-   "sha256": "a570ae2cfeddc8bc7f485a359d2f1897e7d36963984fbb5114af6498da82dbf3"
+   "sha256": "a85c6e39718855792fa6784ade6bbc3cb801a29497279bdbf21abfd2359b7ff7"
   }
  ],
  "files": [
@@ -471,15 +471,15 @@
    "path": "forge/149/story-quests.js",
    "owner": "149",
    "from": "src/story-quests.js",
-   "bytes": 49927,
-   "sha256": "ca77095a838a239ce7081cacb2fbf3146618e19bcae3f84fefc194f099dcbea6"
+   "bytes": 50150,
+   "sha256": "35617b1dbdb40486ad8fa0970d432035725d4fd93432620faf752351e9ee08ea"
   },
   {
    "path": "forge/149/story-dialogue.js",
    "owner": "149",
    "from": "src/story-dialogue.js",
-   "bytes": 62513,
-   "sha256": "3f813241d79f1b8cd5b4edbd8d3a35c05324547c0adc0c190763bf9272e29fec"
+   "bytes": 62738,
+   "sha256": "06851b28bdf6633f0090ce45845d33bd91e267a9d9c67edfc48431e82a106c12"
   },
   {
    "path": "forge/149/story-events.js",
@@ -660,8 +660,8 @@
    "path": "engines/engine-story.js",
    "owner": "149",
    "from": "repository root engine-story.js",
-   "bytes": 161212,
-   "sha256": "a570ae2cfeddc8bc7f485a359d2f1897e7d36963984fbb5114af6498da82dbf3"
+   "bytes": 162663,
+   "sha256": "a85c6e39718855792fa6784ade6bbc3cb801a29497279bdbf21abfd2359b7ff7"
   },
   {
    "path": "core/styles.js",
@@ -674,15 +674,15 @@
    "path": "core/engine-text.js",
    "owner": "derived",
    "from": "the five engine files as strings, plus the ENGINE:BATTLE fence text Kit.engine.source() returns",
-   "bytes": 766196,
-   "sha256": "af3a7762b8870e95ac13c41b2220cece8ec98aa2c8d442f6ba6dd474244c34af"
+   "bytes": 767661,
+   "sha256": "7ba73e2f3366553069365d4acf7043e08f6f529eca17f3edce23c6f6b8d59d02"
   },
   {
    "path": "core/player-text.js",
    "owner": "derived",
    "from": "player/player.js and player/player.css as strings with their sha256, for Build game",
-   "bytes": 210081,
-   "sha256": "652fa25b35113736ed1055552144f6a7a33872d3034b8b6d9bdaf082ba84005a"
+   "bytes": 210106,
+   "sha256": "cfc78819057df26b19515c25a569ede8513abc7cf21bf4c10262d3796e14e2e9"
   }
  ]
 }

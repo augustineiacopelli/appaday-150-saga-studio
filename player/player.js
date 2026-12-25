@@ -1990,7 +1990,7 @@ var SagaPlayer = (function () {
       if (!done && !q.failed) { try { prog = ES.objectives.progress(P.st, G.game.idx, id); } catch (e) { prog = []; } }
       pn.body.appendChild(el('div', 'sg-row', '<span>' + esc(nameOf(id)) + (String(st.label || q.stage) === String(nameOf(id)) ? '' : '<span class="sg-dim sg-obj">' + esc(st.label || q.stage) + '</span>') + '</span>' + (q.failed ? '<span class="sg-chip warn">failed</span>' : done ? '<span class="sg-chip ok">done</span>' : '<span class="sg-chip">active</span>')));
       if (!done && !q.failed && st.key === 'exit') { var eh = null; try { eh = exitHint(); } catch (e) { eh = null; } if (eh) pn.body.appendChild(el('div', 'sg-dim sg-obj', 'To do: ' + esc(eh.text))); }
-      prog.forEach(function (p2) { pn.body.appendChild(el('div', 'sg-dim sg-obj', (p2.done ? 'Done: ' : 'To do: ') + esc(objectiveText(p2)))); });
+      prog.forEach(function (p2) { pn.body.appendChild(el('div', 'sg-dim sg-obj', (p2.done ? 'Done: ' : p2.waiting ? 'Later: ' : 'To do: ') + esc(objectiveText(p2)))); });
     });
     if (!any) pn.body.appendChild(el('p', 'sg-dim', 'No quests yet.'));
     openOverlay(pn.win, { kind: 'menu', back: mainMenu });
