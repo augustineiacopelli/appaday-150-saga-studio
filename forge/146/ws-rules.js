@@ -1109,7 +1109,7 @@
     Shop: {
       init: function (rec) { rec.inventory = []; },
       extras: function (box, rec, api) { shopExtras(box, rec, api); },
-      draftPrompt: 'Draft a shop with a small inventory of listed items and equipment, and the chapter it opens in when one fits. Only use price overrides when a price should differ from the base.'
+      draftPrompt: 'Draft a shop with a small inventory, and the chapter it opens in when one fits. A shop sells one kind only: listed items, or listed equipment (weapons and armor), or listed Seeds (materia), never a mix. Every stocked line needs a price above 0. Only use price overrides when a price should differ from the base.'
     },
     Limit: {
       init: function (rec) { rec.level = 1; rec.unlock = { uses: 0 }; },
