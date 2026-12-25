@@ -203,6 +203,8 @@ var SagaPlayer = (function () {
     keys(P.shell.keys).forEach(function (k) { if (P.shell.keys[k]) h[k] = true; });
     return h;
   }
+  // A hideaway stays off the world map and the airship's list until the party has walked into it.
+  function siteHidden(site) { return /^hideaway/.test(String(site && site.role || '')) && !(P.shell && P.shell.found && P.shell.found[site.key]); }
   function siteOpen(site, held) {
     var n = WD.nodes[site.key];
     return !n || (n.requires || []).every(function (k) { return held[k]; });
@@ -213,7 +215,7 @@ var SagaPlayer = (function () {
   var P = { st: null, shell: null, mode: 'boot', walker: null, actors: {}, faults: [], played: [] };
   function freshShell() {
     var s = WD.owRec && Array.isArray(WD.owRec.start) ? WD.owRec.start : [0, 0];
-    return { map: WD.owRec ? WD.owRec.id : null, x: s[0], y: s[1], dir: 'down', opened: {}, keys: {}, purse: { gil: 0, loot: {}, seeds: {} }, exp: {}, gear: {}, vitals: {}, steps: 0, playMs: 0, safe: 6, veh: { on: null, ship: null, airship: null } };
+    return { map: WD.owRec ? WD.owRec.id : null, x: s[0], y: s[1], dir: 'down', opened: {}, keys: {}, purse: { gil: 0, loot: {}, seeds: {} }, found: {}, exp: {}, gear: {}, vitals: {}, steps: 0, playMs: 0, safe: 6, veh: { on: null, ship: null, airship: null } };
   }
 
   // ---------------------------------------------------------------- the walker (Day 147 WS:PLAYTEST createWalker)
@@ -1011,6 +1013,7 @@ var SagaPlayer = (function () {
     } catch (e) { /* no objectives */ }
   }
   function noteVisit(map) {
+    try { var se0 = siteEnterOf(map); if (se0 && /^hideaway/.test(String(se0.role || ''))) { P.shell.found = isObj(P.shell.found) ? P.shell.found : {}; P.shell.found[se0.key] = 1; } } catch (e) { /* no site */ }
     try { var hit = ES.objectives.record(P.st, G.game.idx, { type: 'visit', map: map }); if (hit.length) toast('Quest progress: ' + nameOf(hit[0]) + '.'); } catch (e) { /* no objectives */ }
   }
   function noteWin(trp) {
@@ -1880,7 +1883,7 @@ var SagaPlayer = (function () {
     function dot(tx, ty, col, r) { var x = (tx * T + T / 2) * K, y = (ty * T + T / 2) * K; r *= K; cx.fillStyle = '#000'; cx.beginPath(); cx.arc(x, y, r + 2, 0, 6.2832); cx.fill(); cx.fillStyle = col; cx.beginPath(); cx.arc(x, y, r, 0, 6.2832); cx.fill(); }
     var names = [];
     (WD.owRec.sites || []).forEach(function (st) {
-      if (!Array.isArray(st.entrance) || !siteOpen(st, held)) return;
+      if (!Array.isArray(st.entrance) || !siteOpen(st, held) || siteHidden(st)) return;
       dot(st.entrance[0], st.entrance[1], st.role === 'boss' ? '#d05050' : '#f2f2f2', Math.max(6, om.w * T / 90));
       names.push(nameOf(st.site));
     });
@@ -1999,7 +2002,7 @@ var SagaPlayer = (function () {
   // every site entrance already needs its chapter key).
   function airshipMenu() {
     var pn = panel('Airship', mainMenu), held = heldKeys(), list = el('div', 'sg-list');
-    (WD.owRec.sites || []).filter(function (s) { return s.role !== 'boss' && siteOpen(s, held) && Array.isArray(s.front); }).forEach(function (s) {
+    (WD.owRec.sites || []).filter(function (s) { return s.role !== 'boss' && siteOpen(s, held) && !siteHidden(s) && Array.isArray(s.front); }).forEach(function (s) {
       list.appendChild(item(nameOf(s.site), chapterName(s.chapter), function () {
         closeOverlay(); P.mode = 'field';
         var v = vehOf(), cm = curMap();
