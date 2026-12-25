@@ -33,6 +33,7 @@ module.exports = [
       ['Menu', 'M']
     ] },
     { t: 'p', x: 'On a phone, the touch controls from the Interface tab appear on screen. The menu has **Status**, **Equip and Materia**, **Items**, **Journal**, **Airship**, **Save**, and **Settings**. The game saves automatically and also offers three save slots. Up to four party members fight at once.' },
+    { t: 'p', x: 'Gear and seeds are owned by copy. The game issues each member the starting gear for the current tier, and anything extra has to be bought once for each person who wears it. A seed you own two of can be worn by two people, or twice by nobody: each person wears a given seed at most once. In **Equip and Materia** the seed list shows how many copies are free, for example "(1 of 2 free)", and picking a seed that every copy of is worn takes it from the person who had it.' },
     { t: 'p', x: 'Players can choose the screen shape for themselves in the game **Settings**. **Classic** is the size you set in the Charter. **Widescreen (16:9)** keeps the same height and widens the view, so the map shows more to the sides and the menus and battles stretch to fit. The choice is remembered on that device. A Charter that is already widescreen is left as it is.' },
     { t: 'p', x: 'A game controller also works on a computer. Plug one in, press any button once, and the d pad or left stick moves, A confirms, B goes back, and Start opens the menu.' },
     { t: 'h3', x: 'Playing on a Raspberry Pi with RetroPie' },

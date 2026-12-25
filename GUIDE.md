@@ -581,6 +581,8 @@ Notice the pattern. Chapters, troops, and Expected Party State rows grow with th
 | Troop | Preemptive chance | No | 0 to 1. |
 | Shop | Inventory | No | Each entry is an Item and an optional Price override. |
 | Shop | Available from chapter | No | The chapter from which the shop stocks these things. |
+| Shop | One kind of stock | Checked | Stock only items, only weapons and armor, or only seeds. The Studio warns about a mixed shop, and the game names each counter after what it sells (Item, Arms, or Seed merchant) and has the merchant talk about that stock. |
+| Shop | Price above 0 | Checked | Everything a shop stocks needs a price above 0. The game never shows something priced 0 in a shop. The Studio also warns when no shop sells a priced Seed, because each town should have somewhere to buy seeds. |
 | Weather state | Real world phenomenon | Yes (limit 80) | For example supercell thunderstorm or radiation fog. |
 | Weather state | Element multipliers | No | A multiplier from 0 to 5 for each element. One is normal. |
 | Weather state | Encounter modifiers | No | An Encounter rate (0 to 5, one is normal) and Family weights (0 to 10) that change which enemies appear. |
@@ -785,6 +787,7 @@ You do not draw maps. You describe the shape of each continent, and the Studio g
 | --- | --- |
 | Start | The **World seed**, a **Reroll** button for a new one, and **Lay out again** to rebuild with the current settings. |
 | World | The map itself and its controls. |
+| Progression card | On the Start tab. Its **Hideaways** switch adds one small cave to every chapter, placed at the far end of the region, away from the roads. A hideaway is kept for side quests: it does not appear on the in game world map, or in the airship list, until the party has walked into it. Switch it on, choose **Lay out again**, then generate the world again. Leave it off and nothing changes. |
 | Sites | Every place on the map and a preview of each. |
 | Encounters | Where and how often battles happen. |
 | Validation | The proof that the world can be finished. |
@@ -891,6 +894,16 @@ A quest is a list of stages. The player is always in exactly one stage of each s
 | Add a failure rule | Defines when the quest is failed. |
 | Reset to generated | Throws your changes away and goes back to what the Studio built. |
 
+### Objectives and longer side quests
+
+A side quest can ask for more than one thing. Each **objective** is one of: defeat a troop a number of times, collect an item (from a troop, a chest, or a shopkeeper), speak with a person, walk into a map, or hand an item to a person. The giver will not take the quest in until every objective is met, and the journal lists what is left.
+
+Set **Only after objective number** on an objective to put steps in order. Counting from 1 down the list, that objective does not count until the one it names is met, so the player must speak to the first person before the second one counts. The giver reminds the player in order ("Speak with the innkeeper in Duskfield. Then speak with the priest in Duskfield."), and the journal marks a waiting step **Later**. A chest still gives its quest item whenever it is opened.
+
+> **Making a quest worth doing.** A good side quest has three or four steps: two or three people to speak with in order, then the thing they sent you to find, take, or fight. Give each person a line about the quest by adding a dialogue page that shows only while the quest is at that stage. A **hideaway** is a good last stop, because a **Go to a map** objective sends the player somewhere they have to look for.
+
+The giver speaks in their own voice, so write the quest's offer as the giver would say it, in the first person. The Studio never reads a quest note aloud, and a chapter opener never reads the chapter summary aloud, because both are written as plot notes about the story, not as things a character says.
+
 ### Dialogue
 
 A conversation is a graph of nodes. Each node has the **Lines** spoken, any **effects**, and **What comes next**. **Update dialogue** and **Add dialogue** manage the list, and **+ Node** and **Rename** edit one conversation. The **Dialogue speaker** field names who is talking, and **Draft with Claude** writes a first pass if you have a key. **Preview** shows how it reads, and **Run from the start** plays it through.
@@ -985,6 +998,8 @@ The game runs in any modern browser, on a computer or a phone.
 | Menu | M |
 
 On a phone, the touch controls from the Interface tab appear on screen. The menu has **Status**, **Equip and Materia**, **Items**, **Journal**, **Airship**, **Save**, and **Settings**. The game saves automatically and also offers three save slots. Up to four party members fight at once.
+
+Gear and seeds are owned by copy. The game issues each member the starting gear for the current tier, and anything extra has to be bought once for each person who wears it. A seed you own two of can be worn by two people, or twice by nobody: each person wears a given seed at most once. In **Equip and Materia** the seed list shows how many copies are free, for example "(1 of 2 free)", and picking a seed that every copy of is worn takes it from the person who had it.
 
 Players can choose the screen shape for themselves in the game **Settings**. **Classic** is the size you set in the Charter. **Widescreen (16:9)** keeps the same height and widens the view, so the map shows more to the sides and the menus and battles stretch to fit. The choice is remembered on that device. A Charter that is already widescreen is left as it is.
 
