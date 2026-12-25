@@ -65,8 +65,8 @@
    "path": "forge/146/ws-codex.js",
    "owner": "146",
    "from": "index.html WS:CODEX fence",
-   "bytes": 63544,
-   "sha256": "404a643ca3f1051a1768cde07f390a8d86afa3ab76625edad3068724273e0a7f"
+   "bytes": 65082,
+   "sha256": "d96afe8e16138401efd6fba66a20d7594f9689a9ec01c76a297a17209af10233"
   },
   {
    "path": "forge/146/ws-codex.css",
@@ -79,8 +79,8 @@
    "path": "forge/146/ws-rules.js",
    "owner": "146",
    "from": "index.html WS:RULES fence",
-   "bytes": 161698,
-   "sha256": "9bd01ffbb6908ae249326f3a5ec10d50ef3cfd5eab6655f661f59fd551a9e7e2"
+   "bytes": 161833,
+   "sha256": "fc26a4f514e94517f7dfe10358acba5a275b2d27ec202738a5e27f185050253c"
   },
   {
    "path": "forge/146/ws-rules.css",
@@ -345,8 +345,8 @@
    "path": "forge/148/world-generate.js",
    "owner": "148",
    "from": "src/world-generate.js",
-   "bytes": 46364,
-   "sha256": "c8b5ba56d3bc8c1ffeacb4b45b0ebaf89b4cfdee5b0d904f107b7062c1644744"
+   "bytes": 46361,
+   "sha256": "66f4102b6a68c0bf12fe9e448b3a1b1544e466e7349ab3a0bbacd79c17b1737a"
   },
   {
    "path": "forge/148/world-checks.js",
@@ -478,8 +478,8 @@
    "path": "forge/149/story-dialogue.js",
    "owner": "149",
    "from": "src/story-dialogue.js",
-   "bytes": 62269,
-   "sha256": "870310f381af653577c0d728bb8bb62e1819e034397e5ee88d58f119c7bbab21"
+   "bytes": 62305,
+   "sha256": "23baa6c846cf5f2a85b356d64b0df10b993fbd359cd7017ee751d3e7ba83370e"
   },
   {
    "path": "forge/149/story-events.js",

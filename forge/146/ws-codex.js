@@ -574,6 +574,26 @@
     });
     c.warnings.forEach(function (e) { add(ctx, 'codex', e.path, e.message, 'warning'); });
   });
+  // A counter sells one kind of thing: items, arms and armor, or seeds. The player hides anything priced 0, and a game with no
+  // shop that stocks a priced Seed leaves its seed counters empty.
+  Kit.validate.register('rules.shops', function (b, ctx) {
+    var shops = rulesOf(b, 'shp_'), anySeed = false, hasShops = false;
+    Object.keys(shops).forEach(function (id) {
+      var inv = Array.isArray(shops[id].inventory) ? shops[id].inventory : [], kinds = {};
+      hasShops = true;
+      inv.forEach(function (l, i) {
+        var it = l && Kit.index(b).byId[l.item], r = it && it.record;
+        if (!r) return;
+        var k = /^eqp_/.test(r.id) ? 'arms' : /^mat_/.test(r.id) ? 'seeds' : 'items';
+        kinds[k] = 1;
+        var eff = typeof l.priceOverride === 'number' ? l.priceOverride : (typeof r.price === 'number' ? r.price : 0);
+        if (k === 'seeds' && eff > 0) anySeed = true;
+        if (eff <= 0 && r.kind !== 'key') add(ctx, id, 'inventory.' + i, r.name + ' is priced 0, so the player hides it from every counter. Give it a price.', 'warning');
+      });
+      if (Object.keys(kinds).length > 1) add(ctx, id, 'inventory', 'This shop mixes ' + Object.keys(kinds).join(', ') + '. Each counter sells one kind, so the player only shows the part that fits it. Split the stock into separate shops.', 'warning');
+    });
+    if (hasShops && !anySeed && Object.keys(rulesOf(b, 'mat_')).length) add(ctx, 'shp_', 'inventory', 'No shop stocks a priced Seed, so the seed counter in every town stays empty.', 'warning');
+  });
   Kit.validate.register('codex.affinity', function (b, ctx) {
     var enms = rulesOf(b, 'enm_');
     Object.keys(enms).forEach(function (id) {
