@@ -77,6 +77,7 @@ var SagaPlayer = (function () {
   function nameOf(id) {
     if (!id) return '';
     var r = rulesRec(id) || worldRec(id) || storyRec(id) || artRec(id);
+    if (r && prefixOf(id) === 'npc_' && /^shop:/.test(String(r.slot || ''))) return r.slot === 'shop:weapon' ? 'Arms merchant' : r.slot === 'shop:armor' ? 'Seed merchant' : 'Item merchant';
     return r ? (prefixOf(id) === 'chr_' ? firstName(r.name || id) : shortName(r.name || id)) : String(id);
   }
   function chapterName(id) { var c = G.chapters.filter(function (x) { return x.id === id; })[0]; return c ? (c.name || id) : ''; }
@@ -494,14 +495,14 @@ var SagaPlayer = (function () {
     P.actors[npc.id].dir = OPPOSITE[w.dir];
     noteTalk(npc.id);
     var mv = talkMove(npc.id), shop = isShopkeeper(npc) ? shopFor(npc) : null;
-    if (shop) { var open = function () { shopMenu(shop, npc, 'buy'); }; if (mv) play(mv, open); else sayLocal(npc.id, ['Welcome! Have a look at what I have.'], open); return; }
+    if (shop) { var open = function () { shopMenu(shop, npc, 'buy'); }; if (mv) play(mv, open); else sayLocal(npc.id, [tradeGreeting(tradeOf(npc))], open); return; }
     if (npc.role === 'innkeeper') { if (mv) play(mv, function () { innFlow(npc, true); }); else innFlow(npc); return; }
     if (mv) { play(mv); return; }
     sayLocal(npc.id, [fallbackLine(npc)]);
   }
   function fallbackLine(npc) {
     var r = String(npc.role || npc.archetype || '');
-    if (/shop|merchant/.test(r) || /^shop/.test(npc.slot || '')) return 'Welcome! Your guild keeps your gear current, so there is nothing here you lack.';
+    if (/shop|merchant/.test(r) || /^shop/.test(npc.slot || '')) return tradeGreeting(tradeOf(npc));
     if (/guard/.test(r)) return 'Keep your wits about you beyond the walls.';
     if (/priest|church/.test(r) || npc.slot === 'church') return 'May the light keep you on your road.';
     if (/elder/.test(r)) return 'The old roads remember every traveler.';
@@ -1591,19 +1592,29 @@ var SagaPlayer = (function () {
     shops.forEach(function (sh) { var i = G.chIdx[sh.chapterAvailable]; i = i == null ? 0 : i; if (i <= at && i >= bi) { best = sh; bi = i; } });
     return best || shops[0];
   }
+  // Every shop sells one kind of thing. The town's three counters are: items (shop:item), arms and armor (shop:weapon), and
+  // seeds (shop:armor, whose counter the world draws but which sells seeds). Nothing with a price of 0 is ever on a counter.
+  function tradeOf(npc) {
+    var t = String(npc.slot || npc.role || '').replace(/^shop:?/, '');
+    return t === 'weapon' ? 'arms' : t === 'armor' ? 'seeds' : 'items';
+  }
+  function tradeLabel(trade) { return trade === 'arms' ? 'Arms and Armor' : trade === 'seeds' ? 'Seeds' : 'Provisions'; }
+  function tradeGreeting(trade) {
+    return trade === 'arms' ? 'Welcome! Blades, staves, coats and rings, fitted for the road. Bring coin and I will fit each of you.'
+      : trade === 'seeds' ? 'Welcome! Seeds for the lantern road. Each one wakes a gift in whoever carries it.'
+      : 'Welcome! Bread, ale and tonics to keep you on your feet. Have a look.';
+  }
+  function inTrade(r, trade) {
+    if (num(r.price, 0) <= 0) return false;
+    if (/^eqp_/.test(r.id)) return trade === 'arms';
+    if (/^mat_/.test(r.id)) return trade === 'seeds';
+    return trade === 'items' && r.kind !== 'key';
+  }
   function shopWares(shop, npc) {
-    var trade = String(npc.slot || npc.role || '').replace(/^shop:?/, ''), rows = [];
-    (shop.inventory || []).forEach(function (l) { var r = l && rulesRec(l.item); if (r) rows.push(r); });
-    var mine = rows.filter(function (r) {
-      var eq = /^eqp_/.test(r.id);
-      if (trade === 'weapon') return eq && r.slot === 'weapon';
-      if (trade === 'armor') return eq && r.slot !== 'weapon';
-      if (trade === 'item') return !eq;
-      return true;
-    });
-    var out = (mine.length ? mine : rows).slice();
-    if (trade === 'weapon' || trade === 'armor') {
-      var up = rulesList('eqp_').filter(function (r) { return (trade === 'weapon') === (r.slot === 'weapon') && num(r.price, 0) > 0 && num(r.tier, 1) > chapterTier(); });
+    var trade = tradeOf(npc), out = [];
+    (shop.inventory || []).forEach(function (l) { var r = l && rulesRec(l.item); if (r && inTrade(r, trade) && out.indexOf(r) < 0) out.push(r); });
+    if (trade === 'arms') {
+      var up = rulesList('eqp_').filter(function (r) { return num(r.price, 0) > 0 && num(r.tier, 1) > chapterTier(); });
       var nt = 99; up.forEach(function (r) { nt = Math.min(nt, num(r.tier, 1)); });
       up.forEach(function (r) { if (num(r.tier, 1) === nt && out.indexOf(r) < 0) out.push(r); });
     }
@@ -1612,7 +1623,7 @@ var SagaPlayer = (function () {
   function gearCopies(r) { return num(ownedGear()[r.id], 0); }
   function statText(r) { return r.stats ? keys(r.stats).map(function (k) { return k + ' +' + r.stats[k]; }).join(', ') : ''; }
   function shopMenu(shop, npc, tab) {
-    var pn = panel(shop.name || 'Shop', function () { closeOverlay(); }), wares = shopWares(shop, npc);
+    var pn = panel((shop.name || 'Shop') + ', ' + tradeLabel(tradeOf(npc)), function () { closeOverlay(); }), wares = shopWares(shop, npc);
     ownedGear();
     pn.body.appendChild(el('p', 'sg-dim', esc(totalGil() + ' gil')));
     var tabs = el('div', 'sg-btns');
@@ -1664,7 +1675,7 @@ var SagaPlayer = (function () {
         }, { disabled: spare < 1 })); n++;
       });
     }
-    if (!n) pn.body.appendChild(el('p', 'sg-note', tab === 'buy' ? 'Nothing is for sale here.' : 'You have nothing this shop will buy.'));
+    if (!n) pn.body.appendChild(el('p', 'sg-note', tab === 'buy' ? 'Nothing is for sale here yet.' : 'You have nothing this shop will buy.'));
     openOverlay(pn.win, { kind: 'menu', back: function () { closeOverlay(); } });
     live((shop.name || 'Shop') + ', ' + tab + '.');
   }
