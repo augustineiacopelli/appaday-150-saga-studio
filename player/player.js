@@ -1082,7 +1082,7 @@ var SagaPlayer = (function () {
       ms.forEach(function (m, mi) {
         var o = P.shell.gear[m.chr];
         (o && Array.isArray(o.materia) ? o.materia : []).forEach(function (pl) {
-          if (!pl || owned.indexOf(pl.mat) < 0 || num(used[pl.mat], 0) >= seedCopies(pl.mat)) return;
+          if (!pl || owned.indexOf(pl.mat) < 0 || num(used[pl.mat], 0) >= seedCopies(pl.mat) || m.materia.some(function (x) { return x.mat === pl.mat; })) return;
           var sl = slots.filter(function (s) { return s.mi === mi && s.eqp === pl.eqp && s.slot === pl.slot && !s.used; })[0];
           if (!sl) return;
           sl.used = true; used[pl.mat] = num(used[pl.mat], 0) + 1;
@@ -1788,7 +1788,7 @@ var SagaPlayer = (function () {
         var lab = el('label', 'sg-field'), sel = el('select', 'sg-select'), cur = m.materia.filter(function (x) { return x.eqp === sl.eqp && x.slot === sl.slot; })[0];
         lab.appendChild(el('span', '', esc(nameOf(sl.eqp) + ', slot ' + (sl.slot + 1) + (sl.links.length ? ' (linked)' : ''))));
         sel.appendChild(new Option('(empty)', ''));
-        owned.forEach(function (id) { var r = rulesRec(id), others = (placed[id] || []).filter(function (c) { return c !== chr; }), where = others.length && others.length >= seedCopies(id) ? ' (on ' + others.map(nameOf).join(', ') + ')' : seedCopies(id) > 1 ? ' (x' + seedCopies(id) + ')' : ''; sel.appendChild(new Option(r.name + ' [' + (r.kind || 'materia') + ']' + where, id)); });
+        owned.forEach(function (id) { if (m.materia.some(function (x) { return x.mat === id && !(x.eqp === sl.eqp && x.slot === sl.slot); })) return; var r = rulesRec(id), others = (placed[id] || []).filter(function (c) { return c !== chr; }), where = others.length && others.length >= seedCopies(id) ? ' (on ' + others.map(nameOf).join(', ') + ')' : seedCopies(id) > 1 ? ' (x' + seedCopies(id) + ')' : ''; sel.appendChild(new Option(r.name + ' [' + (r.kind || 'materia') + ']' + where, id)); });
         sel.value = cur ? cur.mat : '';
         sel.addEventListener('change', function () {
           // Editing materia freezes every member's current layout, so moving one stone never shuffles the others.
