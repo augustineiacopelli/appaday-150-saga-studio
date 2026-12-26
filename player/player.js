@@ -2862,6 +2862,13 @@ var SagaPlayer = (function () {
       return null;
     }
     playMusic(locationMusic(), true);
+    if (t.kind === 'scene') {
+      var ev = G.b.story && G.b.story.records && G.b.story.records.evt_ && G.b.story.records.evt_[t.scene], pg = ev && Array.isArray(ev.pages) ? ev.pages[0] : null;
+      if (!pg || !Array.isArray(pg.cmds) || !pg.cmds.length) return 'That scene has nothing to play yet.';
+      var fx = pg.cmds.map(function (c) { var e = copy(c); if (c.op === 'vehicle') e.vehicle = c.kind; e.kind = c.op; delete e.op; return e; });
+      begin({ kind: 'scene', local: fx, done: function () { toast('The scene is over. Close, or press Restart to watch it again.'); } });
+      return null;
+    }
     P.enterPending = sh.map;
     afterQuiet();
     return null;
