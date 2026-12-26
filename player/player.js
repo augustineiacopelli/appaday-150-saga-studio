@@ -3011,6 +3011,17 @@ var SagaPlayer = (function () {
       overlayText: function () { return UI.overlay ? UI.overlay.node.textContent : ''; },
       clickItem: function (label) { if (!UI.overlay) return false; var b = Array.prototype.filter.call(UI.overlay.node.querySelectorAll('button'), function (x) { return x.textContent.indexOf(label) === 0; })[0]; if (!b || b.disabled) return false; b.click(); return true; },
       world: function () { return { ms: WD.ms, maps: keys(WD.maps).length, overworld: WD.owRec && WD.owRec.id, start: WD.owRec && WD.owRec.start, warnings: G.warnings.slice() }; },
+      grid: function (id, x0, y0, x1, y1) {
+        var m = mapData(id); if (!m || m.kind === 'overworld') return null;
+        var rows = [], held = heldKeys(), ex = {}, i, j;
+        (m.exits || []).forEach(function (e) { if (Array.isArray(e.at)) ex[e.at[0] + ',' + e.at[1]] = 1; });
+        for (j = Math.max(0, y0 | 0); j <= Math.min(m.h - 1, y1 === undefined ? m.h - 1 : y1); j++) {
+          var r = '';
+          for (i = Math.max(0, x0 | 0); i <= Math.min(m.w - 1, x1 === undefined ? m.w - 1 : x1); i++) r += ex[i + ',' + j] ? 'E' : npcAt(m, i, j) ? 'n' : passable(m, i, j, held) ? '.' : '#';
+          rows.push(r);
+        }
+        return rows;
+      },
       mapInfo: function (id) { var m = mapData(id); return m ? { id: m.id, kind: m.kind, w: m.w, h: m.h, exits: copy(m.exits), features: copy(m.features) } : null; },
       held: function () { return heldKeys(); },
       test: function () { return G.test ? { kind: G.test.kind, chapter: G.test.chapter || null, map: G.test.map || null, trp: G.test.trp || null } : null; },
