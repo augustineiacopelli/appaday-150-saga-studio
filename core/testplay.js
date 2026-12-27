@@ -109,6 +109,7 @@
         if (q.kind === 'choice') {
           var want = active && Array.isArray(active.choices) ? active.choices[ci++] : undefined;
           for (var k = 0; k < q.options.length; k++) if (q.options[k].text === want) return k;
+          if (want === undefined && q.options.length === 1) return 0;  // a lone option the golden path did not record can only be taken
           fail = fail || 'The golden path has no answer "' + want + '" for a choice.';
           return -1;
         }
