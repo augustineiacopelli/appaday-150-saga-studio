@@ -660,6 +660,7 @@ var SagaPlayer = (function () {
       }
       case 'moveActor': startMoveActor(e); return;
       case 'changeMap': {
+        STAGE = {}; CAMFX = null;  // a new map is a new stage
         var at = Array.isArray(e.at) ? e.at : (worldRec(e.map) && worldRec(e.map).kind === 'overworld' ? WD.owRec.start : null);
         var dest = mapData(e.map);
         if (dest && !at) { var ex = dest.exits[0]; at = ex ? ex.arrive : [Math.floor(dest.w / 2), Math.floor(dest.h / 2)]; }
@@ -671,8 +672,9 @@ var SagaPlayer = (function () {
         var vk = e.vehicle || e.kind;
         if (vm && vm.kind === 'overworld' && vw && (vk === 'ship' || vk === 'airship')) {
           var vv = vehOf();
-          if (e.act === 'leave') { if (vv.on === vk) { vv[vk] = { x: vw.x, y: vw.y }; vv.on = null; } }
-          else { vv.on = vk; vv[vk] = { x: vw.x, y: vw.y }; }
+          // A vessel a scene borrows goes back where it was, so a cutscene never moves the party's own ship or hands them one.
+          if (e.act === 'leave') { if (vv.on === vk) { vv.on = null; vv[vk] = FX.lent ? FX.lent[vk] || null : { x: vw.x, y: vw.y }; } FX.lent = null; }
+          else { FX.lent = { ship: copy(vv.ship), airship: copy(vv.airship) }; vv.on = vk; vv[vk] = { x: vw.x, y: vw.y }; }
           syncShell();
         } else toast(e.act === 'leave' ? 'You leave the vessel.' : 'A vessel is yours to command.');
         nextEffect(); return;
@@ -2543,7 +2545,7 @@ var SagaPlayer = (function () {
         ctx.restore();
       } });
     });
-    if (m.kind !== 'overworld') {
+    if (m.kind !== 'overworld' && !(IX && IX.kind === 'scene')) {
       var vis = fieldMarks(m);
       vis.forEach(function (k) {
         if (k.at[0] * T + T < cam.x || k.at[0] * T > cam.x + G.W + T || k.at[1] * T + T < cam.y || k.at[1] * T > cam.y + G.H + T * 2) return;

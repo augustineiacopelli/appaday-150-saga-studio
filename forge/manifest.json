@@ -492,8 +492,8 @@
    "path": "forge/149/story-scenes.js",
    "owner": "149",
    "from": "src/story-scenes.js",
-   "bytes": 44329,
-   "sha256": "2b553532881d527382c9bf4d3adfb6ddf99e6be2b6cb32ea7f259e63b42ebf18"
+   "bytes": 44784,
+   "sha256": "63b6efed2fe7a72aef22537b14afecb0010c7d36f03849aafdca5adf756486f1"
   },
   {
    "path": "forge/149/story-endings.js",
@@ -681,8 +681,8 @@
    "path": "core/player-text.js",
    "owner": "derived",
    "from": "player/player.js and player/player.css as strings with their sha256, for Build game",
-   "bytes": 218311,
-   "sha256": "16fc0aad3650bfc657e190ce20ba669df55191bfa37e651ee3f854eff558a21c"
+   "bytes": 218646,
+   "sha256": "35724dd71b1dc0aeadf4864a64b8319f643159e234e09a7fa8ee259f8e693d02"
   }
  ]
 }
