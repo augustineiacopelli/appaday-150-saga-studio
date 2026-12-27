@@ -267,10 +267,9 @@
     host.appendChild(p);
     var m = p.querySelector('.tp-meter'), top = 0;
     return { el: p, paint: function (r) {
-      var S = Studio.stages.story.api, t = S.checks.progressText(r);
-      top = Math.max(top, Math.min(99, t.pct));  // the estimate can slip back; the bar does not
+      top = Math.max(top, Math.min(99, Math.round((r.fraction || 0) * 100)));
       m.setAttribute('aria-valuenow', String(top)); m.firstChild.style.width = top + '%';
-      p.querySelector('.tp-load-pct').textContent = top + ' percent. ' + t.sub + '.';
+      p.querySelector('.tp-load-pct').textContent = top + ' percent' + (r.total ? ', ' + r.reached + ' of ' + r.total + ' chapters and main quests reached' : '') + '.';
     } };
   }
   // Opens the frame with a start request. Returns {ok, spec}, or {ok: false, reason} (and says why in a toast). When the path
@@ -279,13 +278,16 @@
   TP.open = function (req) {
     var b = bundle(), res = TP.spec(b, req, true), S = Studio.stages.story && Studio.stages.story.api;
     if (!res.ok && res.needsPath) {
-      if (!S || !S.checks || typeof S.checks.walkAsync !== 'function') res = TP.spec(b, req);
+      if (!S || !S.checks || typeof S.checks.pathAsync !== 'function') res = TP.spec(b, req);
       else {
         var ov = mount(b, null), panel = loadPanel(ov.el);
         setStatus('Working out the path to this start...', 'info');
-        return { ok: true, pending: true, done: S.checks.walkAsync(b, function (r) { if (OV === ov) panel.paint(r); }).then(function () {
+        return { ok: true, pending: true, done: S.checks.pathAsync(b, function (r) { if (OV === ov) panel.paint(r); }).then(function (path) {
           if (OV !== ov) return { ok: false, reason: 'That start was closed.' };
-          var got = TP.spec(b, req);
+          if (path) keepHint(b, path);
+          // The path just found is replayed like any other. Only when there is none do the whole checks say why.
+          var got = path ? TP.spec(b, req, true) : TP.spec(b, req);
+          if (got.needsPath) got = TP.spec(b, req);
           if (!got.ok) { panel.el.querySelector('strong').textContent = 'This start could not be opened'; U.detach(panel.el.querySelector('.tp-meter')); panel.el.querySelector('.tp-load-pct').textContent = got.reason; panel.el.querySelector('.tp-load-sub').textContent = 'Close this, or choose Change start.'; setStatus(got.reason, 'error'); return got; }
           U.detach(panel.el); ov.spec = got.spec; attach(ov);
           return got;

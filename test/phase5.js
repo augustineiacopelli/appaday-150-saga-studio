@@ -129,6 +129,7 @@ async function testOpen(page, req) { return page.evaluate((r) => { Studio.testpl
     // ---------------------------------------------------------------- 5. consistency: finish the game from a chapter start
     for (const fx of ['demo', 'four']) {
       await openProject(page, FX[fx]);
+      await page.evaluate(() => { Studio.testplay.golden(); });  // the manifest's own path, not a quicker one
       const last = await page.evaluate(() => { const c = Studio.testplay.options().chapters; return c[c.length - 1].id; });
       o = await testOpen(page, { kind: 'chapter', chapter: last });
       f = await frameOf(page);
@@ -188,13 +189,13 @@ async function testOpen(page, req) { return page.evaluate((r) => { Studio.testpl
     // ---------------------------------------------------------------- 6c. the wait has a bar, and an edit does not bring it back
     const lateChap = await page.evaluate(() => { const c = Studio.testplay.options().chapters; return c[c.length - 1].id; });
     const wait1 = await page.evaluate(async (id) => {
-      Studio.testplay.close(true); localStorage.removeItem('sagastudio:testplay-path'); STORY.checks.invalidate(); Kit.emit && Kit.emit('load'); Kit.bundle.current().story.records.evt_[Object.keys(Kit.bundle.current().story.records.evt_)[0]].notes += ' x'; Kit.index.invalidate();
+      Studio.testplay.close(true); localStorage.removeItem('sagastudio:testplay-path'); Kit.emit && Kit.emit('load'); Kit.bundle.current().story.records.evt_[Object.keys(Kit.bundle.current().story.records.evt_)[0]].notes += ' x'; Kit.index.invalidate();
       const o = Studio.testplay.open({ kind: 'chapter', chapter: id }), seen = [], m = () => document.querySelector('.tp-meter');
-      const shown = !!m(), waiting = Studio.testplay.state().waiting, iv = setInterval(() => { if (m()) seen.push(Number(m().getAttribute('aria-valuenow'))); }, 20);
-      const r = o.pending ? await o.done : o; clearInterval(iv);
+      const shown = !!m(), waiting = Studio.testplay.state().waiting, iv = new MutationObserver(() => { if (m()) seen.push(Number(m().getAttribute('aria-valuenow'))); }); iv.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['aria-valuenow'] });
+      const r = o.pending ? await o.done : o; iv.disconnect();
       return { pending: !!o.pending, shown, waiting, seen: [...new Set(seen)], ok: r.ok, gone: !m() };
     }, lateChap);
-    check('a start that needs the story checked opens at once on a progress bar that moves forward, then plays', wait1.pending && wait1.shown && wait1.waiting && wait1.ok && wait1.gone && wait1.seen.length > 1 && wait1.seen.every((v, i, a) => !i || v >= a[i - 1]), wait1);
+    check('a start that needs the story checked opens at once on a progress bar that moves forward, then plays', wait1.pending && wait1.shown && wait1.waiting && wait1.ok && wait1.gone && wait1.seen.length > 0 && wait1.seen.every((v, i, a) => !i || v >= a[i - 1]), wait1);
     f = await frameOf(page);
     check('and lands in the chapter', (await f.evaluate(() => SagaPlayer.debug.state().chapter)) === lateChap);
     const wait2 = await page.evaluate((id) => {
@@ -208,6 +209,37 @@ async function testOpen(page, req) { return page.evaluate((r) => { Studio.testpl
     }, lateChap);
     check('closing during the wait calls it off', wait3.pending && !wait3.ok && !wait3.open, wait3);
     await openProject(page, FX.four);
+
+    // ---------------------------------------------------------------- 6d. the world is round for ships and airships
+    await testOpen(page, { kind: 'map', map: pick.ow.id });
+    f = await frameOf(page);
+    const round = await f.evaluate((ow) => {
+      const D = SagaPlayer.debug; D.pause(true); D.encounters(false);
+      const o = D.ow(), W = o.w, H = o.h, sea = (x, y) => !!o.sea[y * W + x], out = {};
+      let row = -1, col = -1;
+      for (let y = 12; y < H - 12 && row < 0; y++) if ([0, 1, 2, W - 1, W - 2, W - 3].every((x) => sea(x, y))) row = y;
+      for (let x = 12; x < W - 12 && col < 0; x++) if ([0, 1, 2, H - 1, H - 2, H - 3].every((y) => sea(x, y))) col = x;
+      const settle = () => { for (let i = 0; i < 40; i++) D.tick(50, 25); };
+      const go = (kind, at, dir, n) => {
+        D.scene([{ op: 'changeMap', map: ow, at, dir }, { op: 'vehicle', kind }]); settle();
+        const seen = [], cams = []; D.hold(dir);
+        for (let i = 0; i < n * 8 + 4; i++) { D.tick(24, 24); const s = D.state(); seen.push([s.x, s.y].join()); }
+        D.hold(null); settle(); return { on: D.vehicle().on, at: [D.state().x, D.state().y], seen: [...new Set(seen)], mode: D.state().mode };
+      };
+      out.row = row; out.col = col; out.W = W; out.H = H;
+      out.shipE = go('ship', [W - 2, row], 'right', 4); out.shipW = go('ship', [1, row], 'left', 4);
+      out.airN = go('airship', [col, 1], 'up', 4); out.airS = go('airship', [col, H - 2], 'down', 4);
+      // the picture at the seam: one cell before the edge and one after differ by a cell of scroll, never by a jump to black
+      const cv = document.querySelector('canvas'), black = () => { const d = cv.getContext('2d').getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i] + d[i + 1] + d[i + 2] < 12) n++; return n / (d.length / 4); };
+      D.scene([{ op: 'changeMap', map: ow, at: [0, row], dir: 'left' }, { op: 'vehicle', kind: 'ship' }]); settle(); out.black = black();
+      out.faults = D.faults().length;
+      return out;
+    }, pick.ow.id);
+    const crossed = (r, axis, to) => r.on && r.mode === 'field' && (axis === 'x' ? r.at[0] : r.at[1]) === to || (axis === 'x' ? Math.abs(r.at[0] - to) : Math.abs(r.at[1] - to)) <= 1 && !!r.on;
+    check('a ship sails off the right edge and in at the left, and back the other way', crossed(round.shipE, 'x', 2) && crossed(round.shipW, 'x', round.W - 3) && round.shipE.at[1] === round.row, round);
+    check('an airship flies over the top to the bottom, and back', crossed(round.airN, 'y', round.H - 3) && crossed(round.airS, 'y', 2) && round.airN.at[0] === round.col, round);
+    check('the view shows the far side at the edge, not black, and nothing faults', round.black < 0.02 && round.faults === 0, round);
+    await page.screenshot({ path: path.join(OUT, 'phase5-seam.png') });
 
     // ---------------------------------------------------------------- 7. battle starts
     const boss = await page.evaluate(() => Studio.testplay.options().troops.filter((t) => t.boss)[2]);

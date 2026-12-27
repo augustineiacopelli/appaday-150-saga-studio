@@ -506,8 +506,8 @@
    "path": "forge/149/story-checks.js",
    "owner": "149",
    "from": "src/story-checks.js",
-   "bytes": 34270,
-   "sha256": "d52213803d1d1b38ffa9020d6e46b24ed52488a5f01721e3f1a2dd92aab88ddf"
+   "bytes": 35850,
+   "sha256": "833b510e87c8f37128111ca1bb512416b168337d83fd6b476e63f7ff339f04b9"
   },
   {
    "path": "forge/149/story-day150.js",
@@ -681,8 +681,8 @@
    "path": "core/player-text.js",
    "owner": "derived",
    "from": "player/player.js and player/player.css as strings with their sha256, for Build game",
-   "bytes": 220235,
-   "sha256": "c26ca8e5b814a3fae6e2552477562c6c175400c2be49f9649a8d0e1f9bae7ebd"
+   "bytes": 222093,
+   "sha256": "9644c18cc79a286aaa153cfa23b518b417677629515203f86d20c4cb135d3d99"
   }
  ]
 }
