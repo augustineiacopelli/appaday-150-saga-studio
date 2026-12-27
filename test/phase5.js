@@ -10,6 +10,7 @@
 //      on exactly the story state the replay reached (hash for hash), with no fault
 //   5. consistency: from a chapter start the rest of the golden path plays to the golden ending by walking (the Phase 4 bot)
 //   6. a map start stands the player on that map (a town, a dungeon floor, the overworld) in the map's chapter
+//  6b. a scene typed on the Scenes tab is saved, opened by Save and play, staged on its map, and cleared away after
 //   7. a battle start fights the troop at once with the chapter's party, reports the outcome to the Studio, and leaves the
 //      story state untouched
 //   8. test saves live under saga150test:, never under the game's own saga150: keys
@@ -152,6 +153,35 @@ async function testOpen(page, req) { return page.evaluate((r) => { Studio.testpl
       const stand = await f.evaluate(() => { const D = SagaPlayer.debug, s = D.state(); return { ok: D.plan(s.map, s.x, s.y) !== null }; });
       check('map start (' + k + ', ' + m.name + '): the player stands on that map in its chapter', o.ok && fs1.map === m.id && fs1.chapter === m.chapter && stand.ok, { fs1, m, stand });
     }
+
+    // ---------------------------------------------------------------- 6b. a cut scene, typed on the Scenes tab and played from there
+    const sc = await page.evaluate(() => {
+      Studio.testplay.close(true); Studio.enter('story');
+      const b = Kit.bundle.current(), S = STORY.scenes, chp = STORY.chapters(b)[1].id, m = STORY.world.list('map_', b).filter((x) => x.kind === 'town' && x.chapter === chp)[0];
+      const g = S.grid(m.id, b), cells = [];
+      g.rows.forEach((r, y) => { for (let x = 0; x + 3 < r.length; x++) if (/^\.{4}$/.test(r.slice(x, x + 4))) cells.push([x, y]); });
+      const from = cells[0], to = cells[cells.length - 1], look = S.looks(b)[0], r = S.add({ name: 'The Herald', chapter: chp, text: 'WAIT 10' }, b);
+      if (!r.ok) return { fail: JSON.stringify(r).slice(0, 300) };
+      STORY.scenesUi.open[r.record.id] = true; Kit.go('scenes'); Kit.rerender();
+      const item = document.querySelector('[data-scene="' + r.record.id + '"]'), ta = item.querySelector('.sc-script'), btn = [...item.querySelectorAll('button')].filter((x) => x.textContent.trim() === 'Save and play')[0];
+      ta.value = ['FADE out 10', 'GOTO ' + m.name + ' ' + from.join(',') + ' right', 'PLACE Herald as ' + (look || 'guard') + ' ' + (from[0] + 1) + ',' + from[1] + ' right', 'FADE in 10', 'WALK Player + Herald: to ' + to.join(','), 'NARRATE: Here we are.', 'FADE out 10'].join('\n');
+      ta.dispatchEvent(new Event('input')); if (btn) btn.click();
+      return { id: r.record.id, map: m.id, chp, from, to, look, btn: !!btn, msg: item.querySelector('.field-msg').textContent, open: Studio.testplay.state().open };
+    });
+    check('Save and play saves a staged scene and opens it in Test Play', !sc.fail && sc.btn && sc.open, sc);
+    if (sc.open) {
+      f = await frameOf(page);
+      const run = await f.evaluate(() => {
+        const D = SagaPlayer.debug; D.pause(true); let mid = null;
+        for (let i = 0; i < 1500; i++) { const s = D.state(); if (s.mode === 'field') break; if (s.text && !mid) mid = { at: D.stage().at, map: s.map, cast: Object.keys(D.stage().actors).length, here: D.stage().actors.Herald && D.stage().actors.Herald.at }; if (s.text) D.press('a'); D.tick(100, 25); }
+        for (let i = 0; i < 20; i++) D.tick(100, 25);
+        return { mid, end: D.state().mode, left: Object.keys(D.stage().actors).length, chapter: D.state().chapter, faults: D.faults().length };
+      });
+      check('it plays in its own chapter: both walk to the cell, side by side', run.mid && run.mid.map === sc.map && run.mid.at.join() === sc.to.join() && run.mid.cast === 1 && Math.abs(run.mid.here[0] - run.mid.at[0]) + Math.abs(run.mid.here[1] - run.mid.at[1]) <= 2 && run.chapter === sc.chp, { run, sc });
+      check('and hands the field back with the stage cleared and no fault', run.end === 'field' && run.left === 0 && run.faults === 0, run);
+      await page.screenshot({ path: path.join(OUT, 'phase5-scene.png') });
+    }
+    await openProject(page, FX.four);
 
     // ---------------------------------------------------------------- 7. battle starts
     const boss = await page.evaluate(() => Studio.testplay.options().troops.filter((t) => t.boss)[2]);

@@ -940,7 +940,22 @@ Each page is a list of commands. There are 25 kinds.
 
 **Scene staging** is how a cutscene looks like a play. **Place a character** puts a character from your Rules on the current map at a cell you choose, drawn with their field sprite. **Move someone** and **Turn someone** work on that character as well as on the player and on people already on the map. **Move the camera** glides the view to a cell and holds it there until **Camera back to the player**. To sail, stand the player at the ship's starting cell, **Board** the ship, then **Move someone** with the player as the mover: the camera follows the ship. **Leave** the ship at the end. Characters placed in a scene are taken away when the scene ends.
 
-The **Scenes** tab writes the same steps as a screenplay. The staging lines are `PLACE Bianca 10,12 left`, `WALK Bianca: left left up 3`, `FACE Bianca up`, `CAMERA 14,8 90`, `CAMERA BACK 60`, `BOARD ship`, `LEAVE ship`, `GOTO Duskfield 10,12 down` and `REMOVE Bianca`. A step is a cell as x,y; a number after a direction repeats it; a number after a camera cell is the frames the glide takes.
+The **Scenes** tab writes the same steps as a screenplay, one to a line. Press **Screenplay guide** there for the whole list.
+
+| Line | What it does |
+| --- | --- |
+| `GOTO Duskfield 17,12 down` | Moves the player to a cell of a map and clears the stage. |
+| `PLACE Bianca 18,12 left` | Puts a character on the map. A character is anyone with a record in Rules. |
+| `PLACE Beacon Messenger as traveler 18,28 up` | Puts a stand-in on the map: anyone you name, wearing the field sprite of a role such as guard, elder or villain. Add `ghost` after the role to make them see through. |
+| `WALK Bianca: to 12,8` | Walks them to a cell. Studio finds the way around walls and people. |
+| `WALK Player + Bianca slow: down 4` | Walks people together. Counted steps go exactly where you say, through walls if need be. `slow` and `fast` set the pace. |
+| `FACE Bianca up` and `REMOVE Bianca` | Turns someone, or takes them off the map. |
+| `CAMERA 14,8 90` and `CAMERA BACK 60` | Glides the view to a cell over that many frames, then back to the player. 60 frames is about a second. |
+| `BOARD ship` and `LEAVE ship` | Overworld only. The boat is borrowed for the scene: the party's own ship stays where it was. |
+
+The leader of the party is the player on screen, so call them by name or as Player and never PLACE them. The text box covers the bottom of the screen: keep people no more than three cells below the player. **Check the staging** walks the scene over the real map and lists anyone who stands in a wall, walks through someone, or has not joined the party yet. **Save and play** saves the scene and opens it in Test Play at once.
+
+**Draft with Claude** sits under every screenplay. Describe the scene, choose where it happens, and press **Write a new draft**; or say what should be different and press **Change this scene**, which keeps the rest. Claude is given the chapter, the cast, the looks and the real map. The draft is checked the same way your own words are, small mistakes of position are mended, and anything else goes back to Claude up to twice. The words land in the box unsaved, for you to read and edit. **Take the draft back** restores what was there. It needs a Claude API key in Settings, which stays in this browser.
 
 The **Empty boss slots** list shows boss events that still have no troop. Choose one for each. The **Playtester** lets you run one event on its own by choosing the **Event to play**, the **Page**, the **Chapter to start in**, and a quest stage, with **Carry on** to continue after it ends. **Play** runs the event, and **Play the golden path** runs the main story from the beginning.
 

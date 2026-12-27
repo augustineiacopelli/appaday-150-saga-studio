@@ -138,7 +138,7 @@ Test Play. A new game now starts at the title screen like a real play, and the g
 
 Looks. Menu text is drawn in the game's own pixel font as small canvases that shrink to fit their row, so long names and hints no longer overlap. Foes and heroes both stand in the ground band below the horizon.
 
-Cutscenes. Title, opening and ending scenes come from Day 149's scenes (card, flash, shake) and are drawn by the player.
+Cutscenes. Title, opening and ending scenes come from Day 149's scenes (card, flash, shake) and are drawn by the player. A scene can also stage people: it places characters, or stand-ins wearing a role's sprite, walks them alone or together, glides the camera and borrows a boat, and Test Play's A cut scene start plays any one of them by itself.
 
 Recovery. The Charter's Recovery setting is honored. Outside the default mode HP and MP carry between battles in the save, a fallen member comes back at 1 HP after a won or fled battle, and walk mode heals 1 percent per the Charter's step count while standing members walk.
 
