@@ -2908,35 +2908,47 @@ var SagaPlayer = (function () {
 
   // ---------------------------------------------------------------- boot
   var READY = { resolve: null }, ready = new Promise(function (r) { READY.resolve = r; });
+  var STARTS = 0;
   function start(b, opts) {
     opts = opts || {};
     var why = unplayable(b);
     if (why) { veil('<strong>This game cannot start</strong><span>' + esc(why) + '</span>'); tell({ type: 'saga:error', message: why }); return false; }
-    veil('<div class="sg-spin" aria-hidden="true"></div><strong>' + esc((b.charter.sections && b.charter.sections.premise && b.charter.sections.premise.title) || 'Saga') + '</strong><span>Raising the world from its seed&hellip;</span>');
-    setTimeout(function () {
-      try {
-        readBundle(b);
-        applyWindowColors();
-        setupCanvas();
-        buildWorld();
-        P.shell = freshShell();
-        P.st = freshStory();
-        makeWalker();
+    var title0 = (b.charter.sections && b.charter.sections.premise && b.charter.sections.premise.title) || 'Saga';
+    veil('<strong>' + esc(title0) + '</strong><div class="sg-load" role="progressbar" aria-label="Loading" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><span class="sg-load-line">Reading the game&hellip;</span>');
+    var bar = UI.veil.querySelector('.sg-load'), line = UI.veil.querySelector('.sg-load-line'), terr = null, LOADKEY = 'sagaplayer:load-ms';
+    // How far along the loading is. Raising the world is one long piece of work that lets nothing else draw, so the bar glides
+    // through it on the time it took last time on this device; a CSS transition keeps moving while the work runs.
+    function at(pct, words, ms) {
+      bar.setAttribute('aria-valuenow', String(pct)); bar.firstChild.style.transitionDuration = Math.max(80, ms || 80) + 'ms'; bar.firstChild.style.transform = 'scaleX(' + pct / 100 + ')';
+      if (words) line.textContent = words;
+    }
+    var STEPS = [
+      function () { readBundle(b); applyWindowColors(); setupCanvas(); at(85, 'Raising the world from its seed...', Math.min(20000, Number(load(LOADKEY)) || 1500)); },
+      function () { buildWorld(); store(LOADKEY, String(WD.ms)); at(95, 'Gathering the party...'); },
+      function () { P.shell = freshShell(); P.st = freshStory(); makeWalker(); at(100); },
+      function () {
         unveil();
         G.test = null;
-        var terr = null;
         if (isObj(opts.test)) { terr = testStart(opts.test); if (terr) { toast(terr); title(); } }
         else if (opts.save) { var e = restore(opts.save); if (e) { toast(e); title(); } }
         else title();
         if (G.warnings.length && window.console) G.warnings.forEach(function (w) { console.warn('[saga] ' + w); });
         READY.resolve(api);
         tell({ type: 'saga:started', title: G.title, test: isObj(opts.test) ? opts.test.kind : null, error: terr, state: api.debug.state() });
-      } catch (err) {
-        veil('<strong>This game could not start</strong><span>' + esc(err && err.message || String(err)) + '</span>');
-        tell({ type: 'saga:error', message: err && err.message || String(err) });
-        if (window.console) console.error(err);
       }
-    }, 30);
+    ], mine = ++STARTS;
+    (function next(i) {
+      setTimeout(function () {
+        if (mine !== STARTS) return;  // a newer start took over
+        try { STEPS[i](); } catch (err) {
+          veil('<strong>This game could not start</strong><span>' + esc(err && err.message || String(err)) + '</span>');
+          tell({ type: 'saga:error', message: err && err.message || String(err) });
+          if (window.console) console.error(err);
+          return;
+        }
+        if (i + 1 < STEPS.length) next(i + 1);
+      }, 30);
+    })(0);
     return true;
   }
   function chooser(msg) {

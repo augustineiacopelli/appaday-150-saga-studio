@@ -62,6 +62,14 @@
   // path, the shortest path to an ending with every main quest done. The Story forge's functions run with the Story stage live,
   // the way Mark stage Final runs them, so the stage is entered for the call and left again. Cached per bundle hash.
   var gcache = { key: null, val: null };
+  // The last path that was proven, kept in this browser. Most edits (a scene, a line, a price) leave it standing, and playing
+  // it through ENGINE_STORY proves that for the bundle as it is now in a moment, where finding it again takes the whole walk.
+  // A path that no longer plays is dropped and the walk runs.
+  var HINT = 'sagastudio:testplay-path';
+  function hintFor(b) { try { var h = JSON.parse(localStorage.getItem(HINT) || 'null'); return isObj(h) && h.id === (b.kit && b.kit.bundleId) && Array.isArray(h.steps) ? h : null; } catch (e) { return null; } }
+  function keepHint(b, val) { if (val && val.steps) try { localStorage.setItem(HINT, JSON.stringify({ id: b.kit && b.kit.bundleId, steps: val.steps })); } catch (e) { /* no room: the walk runs next time */ } }
+  // The path when it is already worked out for the bundle exactly as it stands, else null.
+  function goldenAt(b) { var k = null; try { k = Kit.bundle.hash(b); } catch (e) { k = null; } return k && gcache.key === k ? gcache.val : null; }
   TP.golden = function (b) {
     b = b || bundle();
     if (!b) return { steps: null, reason: 'No project is open.' };
@@ -80,6 +88,7 @@
       else val = { steps: d.golden.steps.map(function (s) { return U.clone(s); }), ending: d.golden.ending, hash: d.golden.hash, full: !!d.golden.full };
     }
     gcache = { key: key, val: val };
+    keepHint(b, val);
     return val;
   };
 
@@ -154,7 +163,8 @@
 
   // ---------------------------------------------------------------- the start spec
   // req {kind, chapter, map, trp}. Returns {ok, spec} or {ok: false, reason}. spec is what the frame receives as test.
-  TP.spec = function (b, req) {
+  // With quick, a start that would need the whole walk first answers {needsPath: true} and does not run it.
+  TP.spec = function (b, req, quick) {
     b = b || bundle();
     req = req || {};
     var why = TP.blocked(b);
@@ -179,9 +189,13 @@
       chapter = trp.chapter || chs[0].id;
     }
     if (chapterIndex(b, chapter) < 0) return { ok: false, reason: 'Choose a chapter to start in.' };
-    var game = ES.host.load(b), first = chapterIndex(b, chapter) === 0, g = first ? { steps: [] } : TP.golden(b);
-    var r = TP.replayTo(b, chapter, g.steps || [], game);
-    if (!r.ok && first) { g = TP.golden(b); if (g.steps) r = TP.replayTo(b, chapter, g.steps, game); }
+    var game = ES.host.load(b), first = chapterIndex(b, chapter) === 0, g = first ? { steps: [] } : goldenAt(b) || hintFor(b), r = null;
+    if (g && g.steps) r = TP.replayTo(b, chapter, g.steps, game);
+    if (!r || !r.ok) {
+      if (quick && !goldenAt(b)) return { ok: false, needsPath: true, reason: 'The path to that chapter has to be worked out first.' };
+      g = TP.golden(b);
+      r = TP.replayTo(b, chapter, g.steps || [], game);
+    }
     if (!r.ok) return { ok: false, reason: g.steps ? r.reason : g.reason };
     var story = ES.save.toSave(r.state, game.idx);
     if (story.error) return { ok: false, reason: 'The replayed state could not be saved: ' + story.error };
@@ -247,10 +261,42 @@
   // Escape closes the frame, unless a Kit dialog (Change start) is open above it: then Escape is that dialog's.
   function onKey(e) { if (OV && e.key === 'Escape' && !(Kit.ui.overlayCount && Kit.ui.overlayCount())) { e.preventDefault(); TP.close(); } }
 
-  // Opens the frame with a start request. Returns {ok, spec} or {ok: false, reason} (and says why in a toast).
+  // The panel shown where the game will be while the path to a start is worked out: a real bar, fed by the walk itself.
+  function loadPanel(host) {
+    var p = U.el('div', 'tp-load', '<div class="tp-load-in"><strong>Getting this start ready</strong><div class="tp-meter" role="progressbar" aria-label="Working out the path" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><p class="tp-load-pct">0 percent</p><p class="tp-load-sub">The story has changed, so Studio is playing it through to find the way to this point.</p></div>');
+    host.appendChild(p);
+    var m = p.querySelector('.tp-meter'), top = 0;
+    return { el: p, paint: function (r) {
+      var S = Studio.stages.story.api, t = S.checks.progressText(r);
+      top = Math.max(top, Math.min(99, t.pct));  // the estimate can slip back; the bar does not
+      m.setAttribute('aria-valuenow', String(top)); m.firstChild.style.width = top + '%';
+      p.querySelector('.tp-load-pct').textContent = top + ' percent. ' + t.sub + '.';
+    } };
+  }
+  // Opens the frame with a start request. Returns {ok, spec}, or {ok: false, reason} (and says why in a toast). When the path
+  // has to be worked out first it opens at once on a progress bar and returns {ok: true, pending: true, done}, where done is a
+  // promise of the same answer. Close or a newer start calls it off.
   TP.open = function (req) {
-    var b = bundle(), res = TP.spec(b, req);
+    var b = bundle(), res = TP.spec(b, req, true), S = Studio.stages.story && Studio.stages.story.api;
+    if (!res.ok && res.needsPath) {
+      if (!S || !S.checks || typeof S.checks.walkAsync !== 'function') res = TP.spec(b, req);
+      else {
+        var ov = mount(b, null), panel = loadPanel(ov.el);
+        setStatus('Working out the path to this start...', 'info');
+        return { ok: true, pending: true, done: S.checks.walkAsync(b, function (r) { if (OV === ov) panel.paint(r); }).then(function () {
+          if (OV !== ov) return { ok: false, reason: 'That start was closed.' };
+          var got = TP.spec(b, req);
+          if (!got.ok) { panel.el.querySelector('strong').textContent = 'This start could not be opened'; U.detach(panel.el.querySelector('.tp-meter')); panel.el.querySelector('.tp-load-pct').textContent = got.reason; panel.el.querySelector('.tp-load-sub').textContent = 'Close this, or choose Change start.'; setStatus(got.reason, 'error'); return got; }
+          U.detach(panel.el); ov.spec = got.spec; attach(ov);
+          return got;
+        }, function (e) { if (OV === ov) { TP.close(); Kit.ui.toast('The story could not be checked: ' + e.message, 'error', 8000); } return { ok: false, reason: e.message }; }) };
+      }
+    }
     if (!res.ok) { Kit.ui.toast(res.reason, 'warn', 8000); return res; }
+    attach(mount(b, res.spec));
+    return { ok: true, spec: res.spec };
+  };
+  function mount(b, spec) {
     if (OV) TP.close(true);
     var ov = U.el('div', 'tp-ov');
     ov.setAttribute('role', 'dialog'); ov.setAttribute('aria-modal', 'true'); ov.setAttribute('aria-label', 'Test Play');
@@ -263,8 +309,8 @@
     bar.appendChild(t); bar.appendChild(note); bar.appendChild(again); bar.appendChild(change); bar.appendChild(close);
     var frame = document.createElement('iframe');
     frame.className = 'tp-frame'; frame.title = 'Saga player'; frame.setAttribute('allow', 'autoplay; fullscreen');
-    ov.appendChild(bar); ov.appendChild(frame);
-    OV = { el: ov, frame: frame, note: note, spec: res.spec, bundle: b, ready: false, started: false, posted: 0, log: [], status: '', statusKind: 'info', focus: document.activeElement };
+    ov.appendChild(bar);
+    OV = { el: ov, frame: frame, note: note, spec: spec, bundle: b, ready: false, started: false, posted: 0, log: [], status: '', statusKind: 'info', focus: document.activeElement };
     again.addEventListener('click', function () { if (OV && OV.ready) post(); });
     change.addEventListener('click', function () { TP.launch(); });
     close.addEventListener('click', function () { TP.close(); });
@@ -272,13 +318,18 @@
     document.addEventListener('keydown', onKey, true);
     document.body.appendChild(ov);
     document.body.classList.add('tp-open');
+    try { close.focus(); } catch (e) { /* ok */ }
+    return OV;
+  }
+  function attach(o) {
+    var frame = o.frame;
+    o.el.appendChild(frame);
     setStatus('Opening the player...', 'info');
     frame.src = TP.PLAYER;
     // Keys must reach the game, not the Close button: Enter on a focused Close would shut the frame.
     frame.addEventListener('load', function () { try { frame.focus(); if (frame.contentWindow) frame.contentWindow.focus(); } catch (e) { /* ok */ } });
     try { frame.focus(); } catch (e) { /* ok */ }
-    return { ok: true, spec: res.spec };
-  };
+  }
   TP.close = function (quiet) {
     if (!OV) return false;
     window.removeEventListener('message', onMessage);
@@ -292,7 +343,7 @@
     return true;
   };
   // For tests and the shell: what the frame is doing.
-  TP.state = function () { return OV ? { open: true, ready: OV.ready, started: OV.started, posted: OV.posted, kind: OV.spec.kind, label: OV.spec.label, status: OV.status, statusKind: OV.statusKind, log: OV.log.slice(), startedState: OV.startedState || null, battle: OV.battle || null } : { open: false }; };
+  TP.state = function () { return OV ? { open: true, ready: OV.ready, started: OV.started, posted: OV.posted, waiting: !OV.spec, kind: OV.spec && OV.spec.kind, label: OV.spec && OV.spec.label, status: OV.status, statusKind: OV.statusKind, log: OV.log.slice(), startedState: OV.startedState || null, battle: OV.battle || null } : { open: false }; };
   TP.frame = function () { return OV ? OV.frame : null; };
 
   // ---------------------------------------------------------------- the start picker
