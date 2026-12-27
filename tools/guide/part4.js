@@ -13,6 +13,7 @@ module.exports = [
       ['New game', 'Begins at the title screen like a real player.', 'None.'],
       ['Start of a chapter', 'Jumps to the opening of any chapter, with the party and items it should have by then.', 'Chapter.'],
       ['On a map', 'Drops you onto any map to test one place.', 'Map.'],
+      ['A cut scene', 'Replays the golden path to the scene\'s chapter, then plays that cut scene at once. Edit the scene in the Scenes tab on the Story stage and press Restart to watch the change.', 'Scene.'],
       ['A battle', 'Starts a single fight, which is the best way to tune a boss.', 'Troop.']
     ] },
     { t: 'p', x: 'Test saves are kept apart from real saves, so testing never overwrites a game you have been playing. When something feels wrong, play the same spot twice before changing a number. One unlucky fight is not a balance problem.' },

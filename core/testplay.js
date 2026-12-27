@@ -25,8 +25,8 @@
   if (!Studio || !Studio.pipeline) throw new Error('Studio test play: core/pipeline.js must load first.');
   var TP = Studio.testplay = {};
   TP.PLAYER = 'player/player.html';
-  TP.KINDS = ['new', 'chapter', 'map', 'battle'];
-  var KIND_LABEL = { 'new': 'New game', chapter: 'Start of a chapter', map: 'On a map', battle: 'A battle' };
+  TP.KINDS = ['new', 'chapter', 'map', 'scene', 'battle'];
+  var KIND_LABEL = { 'new': 'New game', chapter: 'Start of a chapter', map: 'On a map', scene: 'A cut scene', battle: 'A battle' };
   var FORCED = { chapterStart: 1, battleEnd: 1 };
   var PLAY_ICON = '<svg class="ico" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5.5v13l10.5-6.5z" fill="currentColor"/></svg>';
 
@@ -147,7 +147,8 @@
       return { id: m.id, name: m.kind === 'overworld' ? 'Overworld' : String(m.name || m.id), kind: m.kind, chapter: m.kind === 'overworld' ? (chs[0] && chs[0].id) || null : m.chapter || null };
     }).sort(function (x, y) { if (x.kind === 'overworld') return -1; if (y.kind === 'overworld') return 1; return byCh(x, y); });
     var troops = vals(b && b.rules && b.rules.trp_).map(function (t) { return { id: t.id, name: shortName(t.name || t.id), chapter: t.chapter || (chs[0] && chs[0].id) || null, boss: isBossTroop(b, t) }; }).sort(byCh);
-    return { chapters: chs.map(function (c, i) { return { id: c.id, name: c.name || c.id, index: i }; }), maps: maps, troops: troops };
+    var scenes = vals(b && b.story && b.story.records && b.story.records.evt_).filter(function (e) { return e.kind === 'scene'; }).map(function (e) { return { id: e.id, name: String(e.name || e.id), chapter: e.chapter || (chs[0] && chs[0].id) || null }; }).sort(byCh);
+    return { scenes: scenes, chapters: chs.map(function (c, i) { return { id: c.id, name: c.name || c.id, index: i }; }), maps: maps, troops: troops };
   };
 
   // ---------------------------------------------------------------- the start spec
@@ -161,7 +162,12 @@
     if (kind === 'new') return { ok: true, spec: { kind: 'new', label: 'Test play: a new game' } };
     var chs = chapters(b);
     if (!chs.length) return { ok: false, reason: 'The Charter has no chapters.' };
-    var map = null, trp = null, chapter = req.chapter || null;
+    var map = null, trp = null, chapter = req.chapter || null, scene = null;
+    if (kind === 'scene') {
+      scene = b && b.story && b.story.records && b.story.records.evt_ && b.story.records.evt_[req.scene];
+      if (!isObj(scene) || scene.kind !== 'scene') return { ok: false, reason: 'Choose a cut scene to play.' };
+      chapter = scene.chapter || chs[0].id;
+    }
     if (kind === 'map') {
       map = worldRec(b, req.map);
       if (!map || prefixOf(req.map) !== 'map_') return { ok: false, reason: 'Choose a map to start on.' };
@@ -180,7 +186,10 @@
     if (story.error) return { ok: false, reason: 'The replayed state could not be saved: ' + story.error };
     var spec = { kind: kind, chapter: chapter, story: story, replayed: r.played, label: '' };
     var chLabel = chapterName(b, chapter);
-    if (kind === 'chapter') {
+    if (kind === 'scene') {
+      spec.label = 'Test play: the scene ' + shortName(scene.name || scene.id) + ' (' + chLabel + ')'; spec.scene = scene.id;
+      if (r.at) { spec.map = r.at.map; spec.at = r.at.at; spec.dir = r.at.dir; }
+    } else if (kind === 'chapter') {
       spec.label = 'Test play: ' + chLabel;
       if (r.at) { spec.map = r.at.map; spec.at = r.at.at; spec.dir = r.at.dir; }
     } else if (kind === 'map') {
@@ -313,34 +322,37 @@
     var kind = selectField('Start', idp + 'Kind', function (s) { TP.KINDS.forEach(function (k) { opt(s, k, KIND_LABEL[k]); }); });
     var ch = selectField('Chapter', idp + 'Chapter', function (s) { o.chapters.forEach(function (c) { opt(s, c.id, (c.index + 1) + '. ' + c.name); }); });
     var mp = selectField('Map', idp + 'Map', function (s) { grouped(s, b, o.maps, function (m) { return m.kind === 'overworld' ? 'Overworld' : shortName(m.name); }); });
+    var sc = selectField('Scene', idp + 'Scene', function (s) { grouped(s, b, o.scenes, function (x) { return shortName(x.name); }); });
     var tr = selectField('Troop', idp + 'Troop', function (s) { grouped(s, b, o.troops, function (t) { return t.name + (t.boss ? ' (boss)' : ''); }); });
     var hint = U.el('p', 'muted tp-hint');
     var go = U.el('button', 'btn btn-primary tp-go', PLAY_ICON + '<span>Test Play</span>'); go.type = 'button'; go.id = idp + 'Go';
-    [kind, ch, mp, tr].forEach(function (x) { wrap.appendChild(x.field); });
+    [kind, ch, mp, sc, tr].forEach(function (x) { wrap.appendChild(x.field); });
     wrap.appendChild(hint); wrap.appendChild(go);
     kind.select.value = lastReq.kind || 'new';
     if (lastReq.chapter) ch.select.value = lastReq.chapter;
     if (lastReq.map) mp.select.value = lastReq.map;
     if (lastReq.trp) tr.select.value = lastReq.trp;
+    if (lastReq.scene) sc.select.value = lastReq.scene;
     function sync() {
       var k = kind.select.value;
-      ch.field.hidden = k !== 'chapter'; mp.field.hidden = k !== 'map'; tr.field.hidden = k !== 'battle';
+      ch.field.hidden = k !== 'chapter'; mp.field.hidden = k !== 'map'; sc.field.hidden = k !== 'scene'; tr.field.hidden = k !== 'battle';
       var text = k === 'new' ? 'Plays from the title screen, opening and all.' :
         k === 'chapter' ? 'Replays the golden path until this chapter begins, then drops you where its opening puts the party.' :
         k === 'map' ? 'Replays the golden path to this map\'s chapter, then puts you at the map\'s entrance.' :
+        k === 'scene' ? 'Replays the golden path to the scene\'s chapter, then plays that cut scene at once. Edit it on the Story stage, in the Scenes tab, and press Restart to see the change.' :
         'Replays the golden path to the troop\'s chapter, then starts the fight with that chapter\'s party, gear and materia.';
       if (k !== 'new' && g && !g.steps) text += ' ' + g.reason;
       hint.textContent = text;
     }
     kind.select.addEventListener('change', sync);
     go.addEventListener('click', function () {
-      var req = { kind: kind.select.value, chapter: ch.select.value || null, map: mp.select.value || null, trp: tr.select.value || null };
+      var req = { kind: kind.select.value, chapter: ch.select.value || null, map: mp.select.value || null, scene: sc.select.value || null, trp: tr.select.value || null };
       lastReq = req;
       onGo(req);
     });
     sync();
     host.appendChild(wrap);
-    return { kind: kind.select, chapter: ch.select, map: mp.select, trp: tr.select, go: go };
+    return { kind: kind.select, chapter: ch.select, map: mp.select, scene: sc.select, trp: tr.select, go: go };
   };
   // The Test Play dialog (the header button and Change start).
   TP.launch = function () {
