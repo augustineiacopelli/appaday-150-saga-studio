@@ -986,6 +986,8 @@ The Game stage opens when the Story stage is Final. To build the game, every sta
 
 You do not have to wait until the end to play. **Test Play** is on the Story and Game stages and opens a picker that asks where to start.
 
+The first start after opening Studio may show a progress bar while Studio plays the story through to find the way to that point. It remembers the way, so after most edits the next start opens at once. The bar comes back only when an edit changes the path itself.
+
 | Start | What it does | Extra choices |
 | --- | --- | --- |
 | New game | Begins at the title screen like a real player. | None. |

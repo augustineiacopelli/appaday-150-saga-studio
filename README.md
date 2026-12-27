@@ -100,7 +100,7 @@ The Story and Game stages carry a Test Play button, and the Game stage has the s
 | On a map | The same replay to the map's chapter, then the player stands at the map's entrance (the site entrance, else where another map's exit arrives) |
 | A battle | The same replay to the troop's chapter, so the party is that chapter's with its gear tier and materia, then the fight starts at once. The outcome comes back to the Studio's bar; the story state is untouched |
 
-Restart posts the same start again, Change start reopens the picker over the frame, and Close or Escape gives the Studio back. Saves made in a test go under `saga150test:` so testing never overwrites a real save of the game. Only chapters on the golden path can be started directly; the picker says why when the story checks have not proven a path yet. A project whose Story stage is locked cannot Test Play.
+When the golden path is not worked out for the bundle as it stands, the last proven path (kept in this browser) is replayed first; only if it no longer plays does the walk run, in slices, behind a progress bar. The player has a loading bar of its own while it raises the world, timed on the last start on that device. Restart posts the same start again, Change start reopens the picker over the frame, and Close or Escape gives the Studio back. Saves made in a test go under `saga150test:` so testing never overwrites a real save of the game. Only chapters on the golden path can be started directly; the picker says why when the story checks have not proven a path yet. A project whose Story stage is locked cannot Test Play.
 
 ```
 cd test

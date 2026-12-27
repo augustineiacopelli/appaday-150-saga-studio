@@ -63,7 +63,7 @@ async function frameOf(page) {
 async function settle(f) {
   return f.evaluate(() => { const D = SagaPlayer.debug; D.pause(true); for (let i = 0; i < 300; i++) { const s = D.tick(100, 25); if (s.mode === 'title') { D.press('a'); continue; } if (s.mode === 'event') { if (s.text || s.card) D.press('a'); continue; } if (s.mode === 'battle') continue; return s; } return D.state(); });
 }
-async function testOpen(page, req) { return page.evaluate((r) => { Studio.testplay.close(true); return Studio.testplay.open(r); }, req); }
+async function testOpen(page, req) { return page.evaluate((r) => { Studio.testplay.close(true); const o = Studio.testplay.open(r); return o.pending ? o.done : o; }, req); }
 
 (async () => {
   // ---------------------------------------------------------------- 1. static rules
@@ -183,6 +183,30 @@ async function testOpen(page, req) { return page.evaluate((r) => { Studio.testpl
       check('and hands the field back with the stage cleared and no fault', run.end === 'field' && run.left === 0 && run.faults === 0, run);
       await page.screenshot({ path: path.join(OUT, 'phase5-scene.png') });
     }
+    await openProject(page, FX.four);
+
+    // ---------------------------------------------------------------- 6c. the wait has a bar, and an edit does not bring it back
+    const lateChap = await page.evaluate(() => { const c = Studio.testplay.options().chapters; return c[c.length - 1].id; });
+    const wait1 = await page.evaluate(async (id) => {
+      Studio.testplay.close(true); localStorage.removeItem('sagastudio:testplay-path'); STORY.checks.invalidate(); Kit.emit && Kit.emit('load'); Kit.bundle.current().story.records.evt_[Object.keys(Kit.bundle.current().story.records.evt_)[0]].notes += ' x'; Kit.index.invalidate();
+      const o = Studio.testplay.open({ kind: 'chapter', chapter: id }), seen = [], m = () => document.querySelector('.tp-meter');
+      const shown = !!m(), waiting = Studio.testplay.state().waiting, iv = setInterval(() => { if (m()) seen.push(Number(m().getAttribute('aria-valuenow'))); }, 20);
+      const r = o.pending ? await o.done : o; clearInterval(iv);
+      return { pending: !!o.pending, shown, waiting, seen: [...new Set(seen)], ok: r.ok, gone: !m() };
+    }, lateChap);
+    check('a start that needs the story checked opens at once on a progress bar that moves forward, then plays', wait1.pending && wait1.shown && wait1.waiting && wait1.ok && wait1.gone && wait1.seen.length > 1 && wait1.seen.every((v, i, a) => !i || v >= a[i - 1]), wait1);
+    f = await frameOf(page);
+    check('and lands in the chapter', (await f.evaluate(() => SagaPlayer.debug.state().chapter)) === lateChap);
+    const wait2 = await page.evaluate((id) => {
+      Studio.testplay.close(true); const R = Kit.bundle.current().story.records.evt_, k = Object.keys(R)[0]; R[k].notes += ' y'; Kit.index.invalidate();
+      const t = performance.now(), o = Studio.testplay.open({ kind: 'chapter', chapter: id }); return { pending: !!o.pending, ok: o.ok, ms: Math.round(performance.now() - t) };
+    }, lateChap);
+    check('after another edit the same path is proven by playing it, with no wait', wait2.ok && !wait2.pending, wait2);
+    const wait3 = await page.evaluate(async (id) => {
+      Studio.testplay.close(true); localStorage.removeItem('sagastudio:testplay-path'); STORY.checks.invalidate(); const R = Kit.bundle.current().story.records.evt_, k = Object.keys(R)[0]; R[k].notes += ' z'; Kit.index.invalidate();
+      const o = Studio.testplay.open({ kind: 'chapter', chapter: id }); Studio.testplay.close(true); const r = o.pending ? await o.done : o; return { pending: !!o.pending, ok: r.ok, open: Studio.testplay.state().open };
+    }, lateChap);
+    check('closing during the wait calls it off', wait3.pending && !wait3.ok && !wait3.open, wait3);
     await openProject(page, FX.four);
 
     // ---------------------------------------------------------------- 7. battle starts

@@ -9,6 +9,7 @@ module.exports = [
     { t: 'p', x: 'The Game stage opens when the Story stage is Final. To build the game, every stage must be Final, none may be marked Stale, and the **Unresolved** drawer must be clear. If the story check has not been run, building runs it for you.' },
     { t: 'h3', x: 'Test Play' },
     { t: 'p', x: 'You do not have to wait until the end to play. **Test Play** is on the Story and Game stages and opens a picker that asks where to start.' },
+    { t: 'p', x: 'The first start after opening Studio may show a progress bar while Studio plays the story through to find the way to that point. It remembers the way, so after most edits the next start opens at once. The bar comes back only when an edit changes the path itself.' },
     { t: 'table', head: ['Start', 'What it does', 'Extra choices'], rows: [
       ['New game', 'Begins at the title screen like a real player.', 'None.'],
       ['Start of a chapter', 'Jumps to the opening of any chapter, with the party and items it should have by then.', 'Chapter.'],
