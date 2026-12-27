@@ -29,7 +29,7 @@
    "file": "engines/engine-story.js",
    "global": "ENGINE_STORY",
    "owner": "149",
-   "sha256": "9e331c4a83329f7898e10f2676af549ca1e4af5f7f5dd4b69343b36110ec2f71"
+   "sha256": "42726d4f0ddeaf3665a7cda51fe1b05606a3ce9341f9a8318ec195dfb7f5fccc"
   }
  ],
  "files": [
@@ -492,8 +492,8 @@
    "path": "forge/149/story-scenes.js",
    "owner": "149",
    "from": "src/story-scenes.js",
-   "bytes": 46067,
-   "sha256": "d01f43daa58af9445dcc5fa61e6616995f46514bc0bd772691e374e66e222f46"
+   "bytes": 53467,
+   "sha256": "51fef8090ad4fad781bc7ea420a7202e1debc73d14444e19a5ba18cf10898acb"
   },
   {
    "path": "forge/149/story-endings.js",
@@ -548,15 +548,15 @@
    "path": "forge/149/ws-events.js",
    "owner": "149",
    "from": "src/ws-events.js",
-   "bytes": 53435,
-   "sha256": "707969a83dfd36944b378cc026c3cebcd15462d5b7f6d7d392dbac2a7b731688"
+   "bytes": 53521,
+   "sha256": "40e61da901b37a6061eb9dac93a13582b9d977ce5476b140500ee423469434bf"
   },
   {
    "path": "forge/149/ws-scenes.js",
    "owner": "149",
    "from": "src/ws-scenes.js",
-   "bytes": 17254,
-   "sha256": "7b129ae448bc1490dc8df4bb2f8ed01cf038209d29cd7ac2b31a84940dc3c8ca"
+   "bytes": 17257,
+   "sha256": "0ffb1001a74cec913cb81e48196b2f6b07920bea3f2650c70c1679ef61634915"
   },
   {
    "path": "forge/149/ws-endings.js",
@@ -660,8 +660,8 @@
    "path": "engines/engine-story.js",
    "owner": "149",
    "from": "repository root engine-story.js",
-   "bytes": 165916,
-   "sha256": "9e331c4a83329f7898e10f2676af549ca1e4af5f7f5dd4b69343b36110ec2f71"
+   "bytes": 165974,
+   "sha256": "42726d4f0ddeaf3665a7cda51fe1b05606a3ce9341f9a8318ec195dfb7f5fccc"
   },
   {
    "path": "core/styles.js",
@@ -674,8 +674,8 @@
    "path": "core/engine-text.js",
    "owner": "derived",
    "from": "the five engine files as strings, plus the ENGINE:BATTLE fence text Kit.engine.source() returns",
-   "bytes": 771698,
-   "sha256": "13973dbe14cbbb87a37f47e8e9058ab53b14c9cccc4478af57f212a7f3c87896"
+   "bytes": 771756,
+   "sha256": "f4c05fdcd906b746af0d2e67793cc55b09e4bb9c826b208927d74cd8e7cae6a3"
   },
   {
    "path": "core/player-text.js",
