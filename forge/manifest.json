@@ -492,8 +492,8 @@
    "path": "forge/149/story-scenes.js",
    "owner": "149",
    "from": "src/story-scenes.js",
-   "bytes": 44784,
-   "sha256": "63b6efed2fe7a72aef22537b14afecb0010c7d36f03849aafdca5adf756486f1"
+   "bytes": 45161,
+   "sha256": "0482a1813126b895835cc503a070c9f2ddf579d4106622aea46b6161d51102df"
   },
   {
    "path": "forge/149/story-endings.js",
