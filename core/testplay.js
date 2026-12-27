@@ -148,7 +148,7 @@
       return { id: m.id, name: m.kind === 'overworld' ? 'Overworld' : String(m.name || m.id), kind: m.kind, chapter: m.kind === 'overworld' ? (chs[0] && chs[0].id) || null : m.chapter || null };
     }).sort(function (x, y) { if (x.kind === 'overworld') return -1; if (y.kind === 'overworld') return 1; return byCh(x, y); });
     var troops = vals(b && b.rules && b.rules.trp_).map(function (t) { return { id: t.id, name: shortName(t.name || t.id), chapter: t.chapter || (chs[0] && chs[0].id) || null, boss: isBossTroop(b, t) }; }).sort(byCh);
-    var scenes = vals(b && b.story && b.story.records && b.story.records.evt_).filter(function (e) { return e.kind === 'scene'; }).map(function (e) { return { id: e.id, name: String(e.name || e.id), chapter: e.chapter || (chs[0] && chs[0].id) || null }; }).sort(byCh);
+    var scenes = vals(b && b.story && b.story.records && b.story.records.evt_).filter(function (e) { return e.kind === 'scene'; }).map(function (e) { return { id: e.id, name: String(e.name || e.id), chapter: e.chapter || (chs[0] && chs[0].id) || null, own: e.origin === 'user' }; }).sort(function (x, y) { return x.own !== y.own ? (x.own ? -1 : 1) : byCh(x, y); });
     return { scenes: scenes, chapters: chs.map(function (c, i) { return { id: c.id, name: c.name || c.id, index: i }; }), maps: maps, troops: troops };
   };
 
@@ -323,7 +323,15 @@
     var kind = selectField('Start', idp + 'Kind', function (s) { TP.KINDS.forEach(function (k) { opt(s, k, KIND_LABEL[k]); }); });
     var ch = selectField('Chapter', idp + 'Chapter', function (s) { o.chapters.forEach(function (c) { opt(s, c.id, (c.index + 1) + '. ' + c.name); }); });
     var mp = selectField('Map', idp + 'Map', function (s) { grouped(s, b, o.maps, function (m) { return m.kind === 'overworld' ? 'Overworld' : shortName(m.name); }); });
-    var sc = selectField('Scene', idp + 'Scene', function (s) { grouped(s, b, o.scenes, function (x) { return shortName(x.name); }); });
+    var sc = selectField('Scene', idp + 'Scene', function (s) {
+      // The author's scenes first, so the list opens on one of them and not on a title card.
+      [['Your scenes', true], ['Title cards, boss moments and endings', false]].forEach(function (g2) {
+        var l = o.scenes.filter(function (x) { return x.own === g2[1]; }), og;
+        if (!l.length) return;
+        og = document.createElement('optgroup'); og.label = g2[0]; s.appendChild(og);
+        l.forEach(function (x) { opt(s, x.id, x.own ? 'Chapter ' + (chapterIndex(b, x.chapter) + 1) + ': ' + x.name : shortName(x.name), og); });
+      });
+    });
     var tr = selectField('Troop', idp + 'Troop', function (s) { grouped(s, b, o.troops, function (t) { return t.name + (t.boss ? ' (boss)' : ''); }); });
     var hint = U.el('p', 'muted tp-hint');
     var go = U.el('button', 'btn btn-primary tp-go', PLAY_ICON + '<span>Test Play</span>'); go.type = 'button'; go.id = idp + 'Go';

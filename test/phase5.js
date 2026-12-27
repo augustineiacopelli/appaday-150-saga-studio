@@ -168,6 +168,8 @@ async function testOpen(page, req) { return page.evaluate((r) => { Studio.testpl
       ta.dispatchEvent(new Event('input')); if (btn) btn.click();
       return { id: r.record.id, map: m.id, chp, from, to, look, btn: !!btn, msg: item.querySelector('.field-msg').textContent, open: Studio.testplay.state().open };
     });
+    const list = await page.evaluate(() => { const h = document.createElement('div'); Studio.testplay.picker(h, () => {}, 'chk'); const s = h.querySelector('#chkScene'); return { first: s.options[0].textContent, groups: [...s.querySelectorAll('optgroup')].map((g) => g.label), tab: (document.querySelector('[data-scene]') || {}).textContent }; });
+    check('the author\'s scenes lead the Test Play list and the Scenes tab, ahead of the title cards', !sc.fail && list.first === 'Chapter 2: The Herald' && list.groups.length === 2 && /The Herald/.test(list.tab || ''), list);
     check('Save and play saves a staged scene and opens it in Test Play', !sc.fail && sc.btn && sc.open, sc);
     if (sc.open) {
       f = await frameOf(page);
