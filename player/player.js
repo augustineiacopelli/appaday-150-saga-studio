@@ -582,7 +582,7 @@ var SagaPlayer = (function () {
     var ix = IX, r = ix.res;
     IX = null;
     TXT.cur = null;
-    if (ix.local) { P.mode = 'field'; if (ix.done) ix.done(); afterQuiet(true); return; }
+    if (ix.local) { if (ix.kind === 'scene') { STAGE = {}; CAMFX = null; P.actors = {}; if (FX.fade > 0 && !FX.fadeMs) { FX.fadeFrom = FX.fade; FX.fadeTo = 0; FX.fadeMs = 400; FX.fadeT = 0; FX.after = null; } } P.mode = 'field'; if (ix.done) ix.done(); afterQuiet(true); return; }
     STAGE = {}; CAMFX = null;
     if (r && Array.isArray(r.steps) && !(r.error && r.error.code === 'undecided')) r.steps.forEach(function (s) { P.played.push(s); });
     if (r && r.error && r.error.code !== 'undecided') { P.faults.push(r.error); if (window.console) console.warn('[saga] ' + r.error.code + ': ' + r.error.message); }
@@ -640,12 +640,13 @@ var SagaPlayer = (function () {
         nextEffect(); return;
       case 'sfx': if (e.sfx) playSfxId(e.sfx); nextEffect(); return;
       case 'face': {
-        if (e.who === 'player' || !e.who) { if (P.walker && DIRS[e.dir]) P.walker.dir = e.dir; }
-        else if (STAGE[e.who]) STAGE[e.who].dir = e.dir;
+        var fw = sceneWho(e.who);
+        if (fw === 'player') { if (P.walker && DIRS[e.dir]) P.walker.dir = e.dir; }
+        else if (STAGE[fw]) STAGE[fw].dir = e.dir;
         else { P.actors[e.who] = P.actors[e.who] || {}; P.actors[e.who].dir = e.dir; }
         nextEffect(); return;
       }
-      case 'spawn': if (Array.isArray(e.at)) STAGE[e.chr] = { chr: e.chr, map: P.shell.map, at: [e.at[0], e.at[1]], dir: DIRS[e.dir] ? e.dir : 'down' }; nextEffect(); return;
+      case 'spawn': if (Array.isArray(e.at)) STAGE[e.chr] = { chr: e.chr, look: e.look || null, ghost: e.ghost === true, map: P.shell.map, at: [e.at[0], e.at[1]], dir: DIRS[e.dir] ? e.dir : 'down' }; nextEffect(); return;
       case 'despawn': delete STAGE[e.chr]; nextEffect(); return;
       case 'pan': {
         var pw = P.walker, from = CAMFX && CAMFX.cur ? CAMFX.cur.slice() : [pw ? pw.fx : e.at[0], pw ? pw.fy : e.at[1]];
@@ -689,20 +690,29 @@ var SagaPlayer = (function () {
       default: nextEffect();
     }
   }
-  function startMoveActor(e) {
-    var path = Array.isArray(e.path) ? e.path.filter(function (d) { return !!DIRS[d]; }) : [];
-    if (!path.length) { nextEffect(); return; }
-    if (e.who === 'player' || !e.who) {
-      // The player walks the path cell by cell, ignoring collision as a cutscene does.
-      FX.move = { who: 'player', path: path.slice(), t: 0 };
-    } else {
-      if (STAGE[e.who]) { FX.move = { who: e.who, path: path.slice(), t: 0, stage: true }; return; }
-      var npc = worldRec(e.who);
-      if (!npc || npc.map !== P.shell.map) { nextEffect(); return; }
-      P.actors[e.who] = P.actors[e.who] || {};
-      FX.move = { who: e.who, path: path.slice(), t: 0 };
+  // Who a scene step means: the player, someone on the stage, or a person on the map. The party's leader is the player's own
+  // sprite, so a scene that calls them by name moves the player, unless it placed them as a stage actor of their own.
+  function sceneWho(id) { return !id || id === 'player' || (!STAGE[id] && id === roster()[0]) ? 'player' : id; }
+  // One walker of a move: where it stands, how to turn it, and where to draw it between two cells.
+  function sceneMover(id) {
+    id = sceneWho(id);
+    if (id === 'player') { var w = P.walker; return w ? { id: id, at: function () { return [w.x, w.y]; }, go: function (d, x, y) { w.dir = d; w.x = x; w.y = y; }, draw: function (x, y, dt) { w.fx = x; w.fy = y; w.walkT += dt; }, end: syncShell } : null; }
+    var a = STAGE[id];
+    if (!a) {
+      var npc = worldRec(id);
+      if (!npc || npc.map !== P.shell.map) return null;
+      a = P.actors[id] = P.actors[id] || {}; if (!a.at) a.at = npc.at.slice();
     }
+    return { id: id, at: function () { return a.at; }, go: function (d, x, y) { a.dir = d; a.at = [x, y]; }, draw: function (x, y) { a.fx = x; a.fy = y; }, end: function () { delete a.fx; delete a.fy; } };
   }
+  // Everyone named walks the same path at once, ignoring collision as a cutscene does, gliding from cell to cell.
+  var PACE = { slow: 1.8, fast: 0.6 };
+  function startMoveActor(e) {
+    var path = Array.isArray(e.path) ? e.path.filter(function (d) { return !!DIRS[d]; }) : [], who = [e.who].concat(Array.isArray(e.with) ? e.with : []).map(sceneMover).filter(Boolean);
+    if (!path.length || !who.length) { nextEffect(); return; }
+    FX.move = { who: who, path: path.slice(), t: 0, ms: STEP_MS * (PACE[e.pace] || 1), from: null };
+  }
+  function sceneWalking(id) { return !!FX.move && FX.move.who.some(function (w) { return w.id === id; }); }
   // The scene camera glides from where it is to the target, easing at both ends, and either stays there (pan) or hands the
   // view back to the player (panBack).
   function stepCam(dt) {
@@ -713,16 +723,22 @@ var SagaPlayer = (function () {
   }
   function stepMoveActor(dt) {
     var mv = FX.move;
-    mv.t += dt;
-    if (mv.t < STEP_MS) return;
-    mv.t = 0;
-    var d = mv.path.shift();
-    if (mv.stage) { var sa = STAGE[mv.who]; if (sa) { sa.dir = d; sa.at = [sa.at[0] + DIRS[d][0], sa.at[1] + DIRS[d][1]]; } }
-    else if (mv.who === 'player') { var w = P.walker; w.dir = d; w.x += DIRS[d][0]; w.y += DIRS[d][1]; w.fx = w.x; w.fy = w.y; syncShell(); }
-    else { var a = P.actors[mv.who], base = actorPos(worldRec(mv.who)); a.dir = d; a.at = [base[0] + DIRS[d][0], base[1] + DIRS[d][1]]; }
-    if (!mv.path.length) { FX.move = null; nextEffect(); }
+    while (mv && dt >= 0) {
+      if (!mv.from) {
+        var d = mv.path.shift();
+        mv.from = mv.who.map(function (w) { var a = w.at(); w.go(d, a[0] + DIRS[d][0], a[1] + DIRS[d][1]); return a; }); mv.t = 0;
+      }
+      var use = Math.min(dt, mv.ms - mv.t); mv.t += use; dt -= use;
+      var k = mv.t / mv.ms;
+      mv.who.forEach(function (w, i) { var a = mv.from[i], b = w.at(); w.draw(a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, use); });
+      if (k < 1) return;
+      mv.from = null;
+      if (!mv.path.length) { mv.who.forEach(function (w) { w.end(); }); FX.move = null; nextEffect(); return; }
+      if (dt <= 0) return;
+    }
   }
   function actorPos(npc) { var a = P.actors && P.actors[npc.id]; return a && a.at ? a.at : npc.at; }
+  function drawPos(a, at) { return a && a.fx !== undefined ? [a.fx, a.fy] : at; }
 
   // ---- text
   function speakerOf(e) {
@@ -2395,14 +2411,16 @@ var SagaPlayer = (function () {
 
   // ---------------------------------------------------------------- drawing
   var SPR = { party: null, walk: null };
-  // The field sprite of a character placed on the stage by a scene, found the way the party leader's is.
+  // The field sprite of someone placed on the stage by a scene: the role a stand-in wears, else the character's own. Someone
+  // with neither is drawn as a plain marker, never as another character.
   var STAGE_SPR = {};
-  function stageSprite(chr) {
-    if (STAGE_SPR[chr] !== undefined) return STAGE_SPR[chr];
-    var all = artList('spr_').filter(function (s) { return s.mode === 'field'; });
-    var s = all.filter(function (x) { return x.subject && x.subject.kind === 'chr' && x.subject.ref === chr; })[0] || all.filter(function (x) { return x.kind === 'character'; })[0] || null;
-    var out = s ? { s: s, walk: ER.anim.forSprite(G.b.art, s, 'walk') } : null;
-    STAGE_SPR[chr] = out; return out;
+  function stageSprite(chr, look) {
+    var key = chr + '|' + (look || '');
+    if (STAGE_SPR[key] !== undefined) return STAGE_SPR[key];
+    var all = artList('spr_').filter(function (s) { return s.mode === 'field' && s.subject; });
+    var s = look ? all.filter(function (x) { return x.subject.kind === 'role' && (x.subject.ref === look || x.subject.ref === 'npc:' + look); })[0] : null;
+    if (!s) s = all.filter(function (x) { return x.subject.kind === 'chr' && x.subject.ref === chr; })[0] || null;
+    return (STAGE_SPR[key] = s ? { s: s, walk: ER.anim.forSprite(G.b.art, s, 'walk') } : null);
   }
   function leaderSprite() {
     var ids = roster(), lead = ids[0];
@@ -2509,18 +2527,20 @@ var SagaPlayer = (function () {
     var sprites = [];
     (WD.npcsByMap[m.id] || []).forEach(function (n) {
       if (npcGone(n)) return;
-      var at = actorPos(n), a = P.actors[n.id] || {};
+      var a = P.actors[n.id] || {}, at = drawPos(a, actorPos(n));
       if (at[0] * T + T < cam.x || at[0] * T > cam.x + G.W + T || at[1] * T + T < cam.y || at[1] * T > cam.y + G.H + T * 2) return;
-      sprites.push({ y: at[1], draw: function () { var x = at[0] * T + T / 2 - cam.x, y = at[1] * T + T - 1 - cam.y; if (n.sprite && artRec(n.sprite)) { try { ER.draw.sprite(ctx, G.cache, n.sprite, null, t, x, y, { dir: a.dir || n.facing || 'down', pose: 'stand' }); return; } catch (e) { /* marker below */ } } ctx.fillStyle = '#d8c070'; ctx.fillRect(x - 3, y - 10, 6, 10); } });
+      sprites.push({ y: at[1], draw: function () { var x = at[0] * T + T / 2 - cam.x, y = at[1] * T + T - 1 - cam.y; if (n.sprite && artRec(n.sprite)) { try { ER.draw.sprite(ctx, G.cache, n.sprite, sceneWalking(n.id) ? ER.anim.forSprite(G.b.art, artRec(n.sprite), 'walk') : null, t, x, y, { dir: a.dir || n.facing || 'down', pose: 'stand' }); return; } catch (e) { /* marker below */ } } ctx.fillStyle = '#d8c070'; ctx.fillRect(x - 3, y - 10, 6, 10); } });
     });
     keys(STAGE).forEach(function (id) {
       var a = STAGE[id]; if (!a || a.map !== m.id) return;
-      var ss = stageSprite(id), at = a.at;
+      var ss = stageSprite(id, a.look), at = drawPos(a, a.at);
       if (at[0] * T + T < cam.x || at[0] * T > cam.x + G.W + T || at[1] * T + T < cam.y || at[1] * T > cam.y + G.H + T * 2) return;
       sprites.push({ y: at[1] + 0.005, draw: function () {
-        var x = at[0] * T + T / 2 - cam.x, y = at[1] * T + T - 1 - cam.y;
-        if (ss) { try { ER.draw.sprite(ctx, G.cache, ss.s.id, ss.walk && FX.move && FX.move.who === id ? ss.walk : null, t, x, y, { dir: a.dir || 'down', pose: 'stand' }); return; } catch (e) { /* marker below */ } }
-        ctx.fillStyle = '#e8e0c0'; ctx.fillRect(x - 4, y - 12, 8, 12);
+        var x = Math.round(at[0] * T + T / 2 - cam.x), y = Math.round(at[1] * T + T - 1 - cam.y);
+        ctx.save(); if (a.ghost) ctx.globalAlpha = 0.5 + 0.12 * Math.sin(t / 420);
+        try { if (!ss) throw new Error('no sprite'); ER.draw.sprite(ctx, G.cache, ss.s.id, ss.walk && sceneWalking(id) ? ss.walk : null, t, x, y, { dir: a.dir || 'down', pose: 'stand' }); }
+        catch (e) { ctx.fillStyle = '#e8e0c0'; ctx.fillRect(x - 4, y - 12, 8, 12); }
+        ctx.restore();
       } });
     });
     if (m.kind !== 'overworld') {
@@ -2541,7 +2561,7 @@ var SagaPlayer = (function () {
       var x = Math.round(w.fx * T + T / 2 - cam.x), y = Math.round(w.fy * T + T - 1 - cam.y);
       if (vo === 'airship') { drawVehicle(ctx, 'airship', x, y, { flying: true, dir: w.dir }); return; }
       if (vo === 'ship') drawVehicle(ctx, 'ship', x, y, { dir: w.dir });
-      if (spr) { try { ER.draw.sprite(ctx, G.cache, spr.id, w.moving || held() ? SPR.walk : null, w.walkT, x, vo === 'ship' ? y - 4 * G.u : y, { dir: w.dir, pose: 'stand' }); return; } catch (e) { /* marker below */ } }
+      if (spr) { try { ER.draw.sprite(ctx, G.cache, spr.id, w.moving || held() || sceneWalking('player') ? SPR.walk : null, w.walkT, x, vo === 'ship' ? y - 4 * G.u : y, { dir: w.dir, pose: 'stand' }); return; } catch (e) { /* marker below */ } }
       ctx.fillStyle = '#f0f0f0'; ctx.fillRect(x - 4, y - 12, 8, 12);
     } });
     sprites.sort(function (a, b) { return a.y - b.y; }).forEach(function (s) { s.draw(); });
@@ -2835,6 +2855,16 @@ var SagaPlayer = (function () {
     return chapterOpening(t.chapter);
   }
   // Returns null when the test started, else the reason it could not.
+  // A scene's commands as the effects the engine would send, with any scene it runs unfolded in place.
+  function sceneEffects(id, depth) {
+    var ev = storyRec(id), pg = ev && Array.isArray(ev.pages) ? ev.pages[0] : null, out = [];
+    (pg && Array.isArray(pg.cmds) ? pg.cmds : []).forEach(function (c) {
+      if (!isObj(c)) return;
+      if (c.op === 'callEvent') { if (depth < 8) out = out.concat(sceneEffects(c.evt, depth + 1)); return; }
+      var e = copy(c); if (c.op === 'vehicle') e.vehicle = c.kind; e.kind = c.op; delete e.op; out.push(e);
+    });
+    return out;
+  }
   function testStart(t) {
     G.test = t;
     if (t.kind === 'new') { title(); return null; }
@@ -2863,9 +2893,8 @@ var SagaPlayer = (function () {
     }
     playMusic(locationMusic(), true);
     if (t.kind === 'scene') {
-      var ev = G.b.story && G.b.story.records && G.b.story.records.evt_ && G.b.story.records.evt_[t.scene], pg = ev && Array.isArray(ev.pages) ? ev.pages[0] : null;
-      if (!pg || !Array.isArray(pg.cmds) || !pg.cmds.length) return 'That scene has nothing to play yet.';
-      var fx = pg.cmds.map(function (c) { var e = copy(c); if (c.op === 'vehicle') e.vehicle = c.kind; e.kind = c.op; delete e.op; return e; });
+      var fx = sceneEffects(t.scene, 0);
+      if (!fx.length) return 'That scene has nothing to play yet.';
       begin({ kind: 'scene', local: fx, done: function () { toast('The scene is over. Close, or press Restart to watch it again.'); } });
       return null;
     }
