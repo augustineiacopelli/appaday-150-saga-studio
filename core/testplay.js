@@ -65,9 +65,14 @@
   // The last path that was proven, kept in this browser. Most edits (a scene, a line, a price) leave it standing, and playing
   // it through ENGINE_STORY proves that for the bundle as it is now in a moment, where finding it again takes the whole walk.
   // A path that no longer plays is dropped and the walk runs.
-  var HINT = 'sagastudio:testplay-path';
-  function hintFor(b) { try { var h = JSON.parse(localStorage.getItem(HINT) || 'null'); return isObj(h) && h.id === (b.kit && b.kit.bundleId) && Array.isArray(h.steps) ? h : null; } catch (e) { return null; } }
-  function keepHint(b, val) { if (val && val.steps) try { localStorage.setItem(HINT, JSON.stringify({ id: b.kit && b.kit.bundleId, steps: val.steps })); } catch (e) { /* no room: the walk runs next time */ } }
+  // Every AppADay app shares one localStorage. When it is full the write is refused, and the path is held in memory instead.
+  var HINT = 'sagastudio:testplay-path', held = null;
+  function hintFor(b) { if (held && held.id === (b.kit && b.kit.bundleId)) return held; try { var h = JSON.parse(localStorage.getItem(HINT) || 'null'); return isObj(h) && h.id === (b.kit && b.kit.bundleId) && Array.isArray(h.steps) ? h : null; } catch (e) { return null; } }
+  function keepHint(b, val) {
+    if (!val || !val.steps) return;
+    var h = { id: b.kit && b.kit.bundleId, steps: val.steps };
+    try { localStorage.setItem(HINT, JSON.stringify(h)); held = null; } catch (e) { held = h; }
+  }
   // The path when it is already worked out for the bundle exactly as it stands, else null.
   function goldenAt(b) { var k = null; try { k = Kit.bundle.hash(b); } catch (e) { k = null; } return k && gcache.key === k ? gcache.val : null; }
   TP.golden = function (b) {
@@ -266,10 +271,14 @@
     var p = U.el('div', 'tp-load', '<div class="tp-load-in"><strong>Getting this start ready</strong><div class="tp-meter" role="progressbar" aria-label="Working out the path" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"><i></i></div><p class="tp-load-pct">0 percent</p><p class="tp-load-sub">The story has changed, so Studio is playing it through to find the way to this point.</p></div>');
     host.appendChild(p);
     var m = p.querySelector('.tp-meter'), top = 0;
-    return { el: p, paint: function (r) {
+    return { el: p, whole: function () {
+      top = 0; m.setAttribute('aria-valuenow', '0'); m.firstChild.style.width = '0%';
+      p.querySelector('.tp-load-pct').textContent = '0 percent';
+      p.querySelector('.tp-load-sub').textContent = 'The quick way did not settle it, so Studio is checking the whole story. A long story can take a minute or more. Close calls it off.';
+    }, paint: function (r, what) {
       top = Math.max(top, Math.min(99, Math.round((r.fraction || 0) * 100)));
       m.setAttribute('aria-valuenow', String(top)); m.firstChild.style.width = top + '%';
-      p.querySelector('.tp-load-pct').textContent = top + ' percent' + (r.total ? ', ' + r.reached + ' of ' + r.total + ' chapters and main quests reached' : '') + '.';
+      p.querySelector('.tp-load-pct').textContent = top + ' percent' + (r.total ? ', ' + r.reached + ' of ' + r.total + ' ' + (what || 'chapters and main quests') + ' reached' : '') + '.';
     } };
   }
   // Opens the frame with a start request. Returns {ok, spec}, or {ok: false, reason} (and says why in a toast). When the path
@@ -282,16 +291,22 @@
       else {
         var ov = mount(b, null), panel = loadPanel(ov.el);
         setStatus('Working out the path to this start...', 'info');
-        return { ok: true, pending: true, done: S.checks.pathAsync(b, function (r) { if (OV === ov) panel.paint(r); }).then(function (path) {
+        var finish = function (got) {
           if (OV !== ov) return { ok: false, reason: 'That start was closed.' };
-          if (path) keepHint(b, path);
-          // The path just found is replayed like any other. Only when there is none do the whole checks say why.
-          var got = path ? TP.spec(b, req, true) : TP.spec(b, req);
-          if (got.needsPath) got = TP.spec(b, req);
           if (!got.ok) { panel.el.querySelector('strong').textContent = 'This start could not be opened'; U.detach(panel.el.querySelector('.tp-meter')); panel.el.querySelector('.tp-load-pct').textContent = got.reason; panel.el.querySelector('.tp-load-sub').textContent = 'Close this, or choose Change start.'; setStatus(got.reason, 'error'); return got; }
           U.detach(panel.el); ov.spec = got.spec; attach(ov);
           return got;
-        }, function (e) { if (OV === ov) { TP.close(); Kit.ui.toast('The story could not be checked: ' + e.message, 'error', 8000); } return { ok: false, reason: e.message }; }) };
+        };
+        return { ok: true, pending: true, done: S.checks.pathAsync(b, function (r) { if (OV === ov) panel.paint(r); }).then(function (path) {
+          if (OV !== ov) return { ok: false, reason: 'That start was closed.' };
+          if (path) keepHint(b, path);
+          // The path just found is replayed like any other. Only when there is none, or it does not play, do the whole checks
+          // say why, and they run in slices too: in one pass they hold the page for as long as the walk takes.
+          var got = path ? TP.spec(b, req, true) : { ok: false, needsPath: true };
+          if (!got.needsPath || typeof S.checks.runAsync !== 'function') return finish(got.needsPath ? TP.spec(b, req) : got);
+          panel.whole();
+          return S.checks.runAsync(b, function (r) { if (OV === ov) panel.paint(r, 'chapters, quests and endings'); }).then(function () { return finish(OV === ov ? TP.spec(b, req) : null); });
+        }).then(null, function (e) { if (OV === ov) { TP.close(); Kit.ui.toast('The story could not be checked: ' + e.message, 'error', 8000); } return { ok: false, reason: e.message }; }) };
       }
     }
     if (!res.ok) { Kit.ui.toast(res.reason, 'warn', 8000); return res; }

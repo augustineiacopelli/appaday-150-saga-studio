@@ -208,6 +208,32 @@ async function testOpen(page, req) { return page.evaluate((r) => { Studio.testpl
       const o = Studio.testplay.open({ kind: 'chapter', chapter: id }); Studio.testplay.close(true); const r = o.pending ? await o.done : o; return { pending: !!o.pending, ok: r.ok, open: Studio.testplay.state().open };
     }, lateChap);
     check('closing during the wait calls it off', wait3.pending && !wait3.ok && !wait3.open, wait3);
+    // The whole walk must never run in one pass here: that is what holds the page until Chrome calls it unresponsive.
+    const wait4 = await page.evaluate(async (id) => {
+      const TP = Studio.testplay, C = STORY.checks, set = Storage.prototype.setItem, replay = TP.replayTo, golden = TP.golden, sliced = C.walkAsync, out = {};
+      let single = 0, walked = false;
+      // TP.golden walks in one pass unless the sliced walk has already filled the memo.
+      TP.golden = function () { if (!walked) single++; return golden.apply(this, arguments); };
+      C.walkAsync = function () { return sliced.apply(this, arguments).then((w) => { walked = true; return w; }); };
+      const go = async (req) => {
+        walked = false;
+        TP.close(true); localStorage.removeItem('sagastudio:testplay-path'); STORY.checks.invalidate(); const R = Kit.bundle.current().story.records.evt_, k = Object.keys(R)[0]; R[k].notes += ' w'; Kit.index.invalidate();
+        single = 0; const o = TP.open(req), r = o.pending ? await o.done : o; return { pending: !!o.pending, ok: r.ok, reason: r.reason, single, walked };
+      };
+      try {
+        Storage.prototype.setItem = function (k) { if (k === 'sagastudio:testplay-path') throw new Error('QuotaExceededError'); return set.apply(this, arguments); };
+        out.full = await go({ kind: 'chapter', chapter: id });
+        const late = TP.options().scenes.filter((x) => x.chapter === id)[0];
+        out.scene = late ? await go({ kind: 'scene', scene: late.id }) : null;
+        Storage.prototype.setItem = set;
+        TP.replayTo = () => ({ ok: false, reason: 'does not play' });
+        out.noReplay = await go({ kind: 'chapter', chapter: id });
+      } finally { Storage.prototype.setItem = set; TP.replayTo = replay; TP.golden = golden; C.walkAsync = sliced; TP.close(true); }
+      return out;
+    }, lateChap);
+    check('with browser storage full the path just found still starts the chapter, with no walk in one pass', wait4.full.pending && wait4.full.ok && wait4.full.single === 0, wait4.full);
+    check('and so does a cut scene in a late chapter', !!wait4.scene && wait4.scene.pending && wait4.scene.ok && wait4.scene.single === 0, wait4.scene);
+    check('a path that does not play has the whole story checked in slices, then says why', wait4.noReplay.pending && !wait4.noReplay.ok && wait4.noReplay.reason === 'does not play' && wait4.noReplay.walked && wait4.noReplay.single === 0, wait4.noReplay);
     await openProject(page, FX.four);
 
     // ---------------------------------------------------------------- 6d. the world is round for ships and airships
