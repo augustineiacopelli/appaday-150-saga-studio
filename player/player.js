@@ -607,6 +607,8 @@ var SagaPlayer = (function () {
     if (r && r.error && r.error.code !== 'undecided') { P.faults.push(r.error); if (window.console) console.warn('[saga] ' + r.error.code + ': ' + r.error.message); }
     (r && r.faults || []).forEach(function (f) { P.faults.push(f); });
     if (r && r.state && !(r.error && r.error.code === 'undecided')) P.st = r.state;
+    // Someone who comes back takes the place they had.
+    (ix.back || []).forEach(function (x) { placeBack(P.st.party, x); });
     if (r && r.gameover) { gameOver(); return; }
     if (P.st && P.st.ending) { ending(); return; }
     P.mode = 'field';
@@ -704,7 +706,21 @@ var SagaPlayer = (function () {
       case 'giveItem': toast('Received ' + nameOf(e.itm) + (/^mat_/.test(e.itm) ? ' (Seed)' : '') + (e.qty > 1 ? ' x' + e.qty : '') + '.'); sfx('ui', 'confirm'); nextEffect(); return;
       case 'takeItem': toast('Handed over ' + nameOf(e.itm) + '.'); nextEffect(); return;
       case 'gil': if (e.by) toast((e.by > 0 ? 'Received ' : 'Paid ') + Math.abs(e.by) + ' gil.'); nextEffect(); return;
-      case 'party': toast(nameOf(e.chr) + (e.act === 'leave' ? ' leaves the party.' : ' joins the party.')); P.statusMemo = null; nextEffect(); return;
+      case 'party': {
+        // A scene played by itself only shows this; in the story the party really changes, and what they carry goes with them.
+        var had = null;
+        if (!IX.local) {
+          var was = IX.party || (IX.st0 && IX.st0.party && IX.st0.party.length ? IX.st0.party.slice() : rosterAll());
+          if (e.act === 'leave' && was.indexOf(e.chr) >= 0) had = carryOff(e.chr, was);
+          if (e.act !== 'leave' && was.indexOf(e.chr) < 0 && awayOf(e.chr)) { had = carryHome(e.chr, was); IX.back = (IX.back || []).concat([{ chr: e.chr, pos: had.pos }]); }
+          IX.party = Array.isArray(e.party) ? e.party.slice() : was;
+          // The party is this from here on, so a battle later in the same event is fought without them, or with them again.
+          if (P.st) { P.st.party = IX.party.slice(); (IX.back || []).forEach(function (x) { placeBack(P.st.party, x); }); }
+        }
+        var gearToo = !!had && (had.equipment.length > 0 || had.materia.length > 0);
+        toast(nameOf(e.chr) + (e.act === 'leave' ? ' leaves the party' + (gearToo ? ', and everything they carry goes with them.' : '.') : had ? ' is back in the party' + (gearToo ? ', with everything they had.' : '.') : ' joins the party.'));
+        P.statusMemo = null; nextEffect(); return;
+      }
       case 'choice': TXT.choice = e; nextEffect(); return;
       case 'startBattle': TXT.battle = e; FX.flash = { t: 0, ms: 420 }; sfx('ui', 'ready'); FX.wait = 380; FX.after = nextEffect; return;
       case 'error': P.faults.push(e); if (window.console) console.warn('[saga] story: ' + e.message); nextEffect(); return;
@@ -968,6 +984,71 @@ var SagaPlayer = (function () {
     if (prog === 'materia') placeMateria(members, ownedMateria(chId));
     return members;
   }
+  // ---------------------------------------------------------------- gone from the party
+  // P.shell.away = {chr: {pos, equipment [eqp], bought {eqp: 1}, materia [{eqp, slot, mat}]}}. Whoever leaves the party takes what they
+  // wear and the Seeds set in it. Until they return those copies belong to no one else: not to wear, set, or sell. When they
+  // come back they have all of it, and their place in the line. Someone who never returns, a death in the story, keeps it.
+  function awayAll() { return P.shell && isObj(P.shell.away) ? P.shell.away : {}; }
+  function awayOf(chr) { var a = awayAll()[chr]; return isObj(a) ? a : null; }
+  function awayGear() { var c = {}, a = awayAll(); keys(a).forEach(function (k) { keys(a[k].bought).forEach(function (id) { c[id] = (c[id] || 0) + 1; }); }); return c; }
+  function awaySeeds(mat) { var n = 0, a = awayAll(); keys(a).forEach(function (k) { (a[k].materia || []).forEach(function (x) { if (x.mat === mat) n++; }); }); return n; }
+  function placeBack(l, x) { var i = l ? l.indexOf(x.chr) : -1; if (i >= 0) { l.splice(i, 1); l.splice(Math.min(num(x.pos, l.length), l.length), 0, x.chr); } }
+  function withParty(list, fn) { var keep = P.st.party; P.st.party = list; try { return fn(); } finally { P.st.party = keep; } }
+  function carryOff(chr, was) {
+    var pos = was.indexOf(chr), m = null, bought = {};
+    if (pos < PARTY_MAX) m = withParty(was, function () { return partyBase().filter(function (x) { return x.chr === chr; })[0]; });
+    else {
+      // From the reserve they take their own things, less whatever the four who fight are using.
+      var others = withParty(was, function () { return { claim: gearClaims(null), used: partyBase().reduce(function (l, x) { return l.concat(x.materia.map(function (y) { return y.mat; })); }, []) }; });
+      m = withParty([chr], function () { return partyBase()[0]; });
+      if (m) {
+        m.equipment = m.equipment.map(function (id) { var e = rulesRec(id), iss = issuedId(chr, e.slot); return id === iss || num(ownedGear()[id], 0) - num(others.claim[id], 0) > 0 ? id : iss; }).filter(Boolean);
+        var g = P.shell.gear[chr], own = g && Array.isArray(g.materia) ? g.materia.map(function (x) { return x.mat; }) : [];
+        m.materia = m.materia.filter(function (x) { return own.indexOf(x.mat) >= 0 && m.equipment.indexOf(x.eqp) >= 0 && seedCopies(x.mat) > others.used.filter(function (y) { return y === x.mat; }).length; });
+      }
+    }
+    if (!m) return null;
+    m.equipment.forEach(function (id) { var e = rulesRec(id); if (e && id !== issuedId(chr, e.slot)) bought[id] = 1; });
+    if (!isObj(P.shell.away)) P.shell.away = {};
+    P.shell.away[chr] = { pos: pos, equipment: m.equipment.slice(), bought: bought, materia: m.materia.map(function (x) { return { eqp: x.eqp, slot: x.slot, mat: x.mat }; }) };
+    delete P.shell.gear[chr];
+    return P.shell.away[chr];
+  }
+  function carryHome(chr, was) {
+    var a = awayOf(chr), eq = { weapon: null, armor: null, accessory: null };
+    // Everyone else keeps the Seeds they have set, so the ones coming back go nowhere but where they were.
+    withParty(was, function () { return partyBase(); }).forEach(function (m) { var o = P.shell.gear[m.chr]; if (!isObj(o)) o = P.shell.gear[m.chr] = {}; if (!Array.isArray(o.materia)) o.materia = m.materia.map(function (x) { return { eqp: x.eqp, slot: x.slot, mat: x.mat }; }); });
+    delete P.shell.away[chr];
+    (a.equipment || []).forEach(function (id) {
+      var e = rulesRec(id); if (!e) return;
+      eq[e.slot] = id;
+      // Gear that was issued to them then may not be what this chapter issues now: it is theirs all the same.
+      if (id !== issuedId(chr, e.slot) && !(a.bought && a.bought[id])) { var own = ownedGear(); own[id] = num(own[id], 0) + 1; }
+    });
+    P.shell.gear[chr] = { equipment: eq, materia: (a.materia || []).slice() };
+    if (isObj(P.shell.vitals)) delete P.shell.vitals[chr];
+    return a;
+  }
+  // Who a test that starts in a chapter has along: the starting party, everyone earlier chapters let join, and no one the
+  // story has since taken. Those who are gone went with what the chapter would have issued them.
+  function castAt(chId) {
+    var at = G.chIdx[chId] != null ? G.chIdx[chId] : 0, list = (startParty() || []).slice(), gone = [];
+    G.chapters.forEach(function (c, i) {
+      if (i >= at) return;
+      vals(G.b.story && G.b.story.records && G.b.story.records.evt_).filter(function (e) { return e && e.chapter === c.id; }).forEach(function (e) {
+        (function walk(l) { (l || []).forEach(function (x) {
+          if (!isObj(x)) return;
+          if (x.op === 'party' && rulesRec(x.chr)) {
+            var k = list.indexOf(x.chr), g = gone.indexOf(x.chr);
+            if (x.act === 'leave') { if (k >= 0) { list.splice(k, 1); gone.push(x.chr); } }
+            else { if (k < 0) list.push(x.chr); if (g >= 0) gone.splice(g, 1); }
+          }
+          ['then', 'else', 'win', 'lose', 'escape'].forEach(function (b) { if (Array.isArray(x[b])) walk(x[b]); });
+        }); })([].concat.apply([], (e.pages || []).map(function (p) { return p.cmds || []; })));
+      });
+    });
+    return { party: list, gone: gone };
+  }
   // The full party list in order: the story's party (state.party) when it names anyone, else the first four characters in
   // ID order, the same default Day 146's expected party uses. The first PARTY_MAX fight; any beyond them wait in reserve.
   function rosterAll() {
@@ -1000,13 +1081,13 @@ var SagaPlayer = (function () {
     keys(P && P.shell && P.shell.purse && P.shell.purse.loot || {}).forEach(function (m) { if (/^mat_/.test(m) && num(P.shell.purse.loot[m], 0) > 0 && !seen[m] && rulesRec(m)) { seen[m] = 1; out.push(m); } });
     // A Seed a quest hands over (a giveItem of a mat_) lives in the story state's items.
     keys(P && P.st && P.st.items || {}).forEach(function (m) { if (/^mat_/.test(m) && num(P.st.items[m], 0) > 0 && !seen[m] && rulesRec(m)) { seen[m] = 1; out.push(m); } });
-    return out;
+    return out.filter(function (m) { return !awaySeeds(m) || seedCopies(m) > 0; });
   }
   // Seeds are owned per copy too: the chapter's own stone, plus every one found, bought or handed over. Each copy sits in one slot.
   function seedCopies(id) {
     var at = G.chIdx[P.st.chapter] != null ? G.chIdx[P.st.chapter] : 0, n = 0, pu = P.shell.purse || {};
     G.chapters.forEach(function (c, i) { if (i > at || n) return; var e = epsFor(c.id); if (e && (e.materiaSet || []).indexOf(id) >= 0) n = 1; });
-    return n + num(pu.seeds && pu.seeds[id], 0) + num(pu.loot && pu.loot[id], 0) + num(P.st && P.st.items && P.st.items[id], 0);
+    return Math.max(0, n + num(pu.seeds && pu.seeds[id], 0) + num(pu.loot && pu.loot[id], 0) + num(P.st && P.st.items && P.st.items[id], 0) - awaySeeds(id));
   }
   // Gear is owned per copy. Every member is issued the best gear of the chapter's tier for free (their own copy, which no one
   // else can borrow). Anything else, a second set or gear above the tier, has to be bought once for each person who wears it.
@@ -1026,7 +1107,7 @@ var SagaPlayer = (function () {
   }
   // Bought copies in use right now, by everyone except skip (a character id, or null for all).
   function gearClaims(skip) {
-    var claim = {};
+    var claim = awayGear();
     partyBase().forEach(function (m) {
       if (m.chr === skip) return;
       m.equipment.forEach(function (id) { var e = rulesRec(id); if (e && id !== issuedId(m.chr, e.slot)) claim[id] = (claim[id] || 0) + 1; });
@@ -1134,7 +1215,7 @@ var SagaPlayer = (function () {
     var chId = P.st.chapter, ms = buildParty(chId, roster()), owned = ownedMateria(chId), used = {};
     var anyEdit = ms.some(function (m) { return isObj(P.shell.gear[m.chr]); });
     if (!anyEdit) return ms;
-    var claim = {};
+    var claim = awayGear();
     ms.forEach(function (m) {
       var o = P.shell.gear[m.chr];
       if (!isObj(o)) return;
@@ -2899,7 +2980,11 @@ var SagaPlayer = (function () {
     if (!at || !mapData(at.map) && at.map !== WD.owRec.id) return 'There is no place to stand for this test.';
     sh.map = at.map; sh.x = at.at[0]; sh.y = at.at[1]; sh.dir = at.dir || 'down';
     P.st = st; P.shell = sh; P.actors = {}; P.statusMemo = null; P.storyMusic = null; P.enterPending = null; P.played = []; P.faults = []; P.lastAuto = null; BT = null; IX = null;
+    // Everyone starts level with the chapter, the ones who are gone too, so they come back as they would have left.
+    var cast = castAt(st.chapter);
+    if (cast.party.length) st.party = cast.party.concat((st.party || []).filter(function (c) { return cast.party.indexOf(c) < 0 && cast.gone.indexOf(c) < 0; }));
     seedExp(P.st.chapter);
+    cast.gone.forEach(function (c) { P.shell.exp[c] = expAt(targetLevelOf(st.chapter)); var sp = startParty() || [], w = st.party.slice(), i = sp.indexOf(c); w.splice(i < 0 ? w.length : Math.min(i, w.length), 0, c); carryOff(c, w); });
     makeWalker();
     closeOverlay();
     TXT.cur = null; FX.fade = 1; FX.fadeFrom = 1; FX.fadeTo = 0; FX.fadeMs = 500; FX.fadeT = 0; FX.after = null;
