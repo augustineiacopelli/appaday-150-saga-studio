@@ -312,6 +312,20 @@ async function testOpen(page, req) { return page.evaluate((r) => { Studio.testpl
     check('a test that starts after someone left starts without them', o.ok && cast2.party.length === 2 && !cast2.party.includes(cast0.who) && J(cast2.away) === J([cast0.who]), cast2);
     await openProject(page, FX.four);
 
+    // ---------------------------------------------------------------- 6f. two events waiting on the same map run by priority
+    const pri0 = await page.evaluate(() => {
+      Studio.enter('story');
+      const b = Kit.bundle.current(), E = STORY.events, ch = STORY.chapters(b)[0].id, t = STORY.world.list('map_', b).filter((m) => m.kind === 'town' && m.chapter === ch)[0];
+      const mk = (name, priority) => { const r = E.add({ name, chapter: ch, map: t.id, trigger: 'autorun' }, b); E.update(r.record.id, { priority }, b); E.updatePage(r.record.id, 0, { cond: null, once: true, cmds: [{ op: 'text', speaker: null, lines: [name] }] }, b); return STORY.records.list('evt_', b).filter((e) => e.id === r.record.id)[0]; };
+      const lo = mk('Aaa runs second', 0), hi = mk('Zzz runs first', 30);
+      return { map: t.id, lo: [lo.id, lo.priority], hi: [hi.id, hi.priority] };
+    });
+    o = await testOpen(page, { kind: 'map', map: pri0.map });
+    f = await frameOf(page);
+    const pri1 = await f.evaluate(() => { const D = SagaPlayer.debug, seen = []; D.pause(true); for (let i = 0; i < 200; i++) { const t = D.state().text; if (t) { const l = (t.lines || []).join(' '); if (/runs (first|second)/.test(l) && seen[seen.length - 1] !== l) seen.push(l); D.press('a'); } D.tick(50, 25); } return seen; });
+    check('two events waiting on one map run highest priority first, as in the story engine', pri0.hi[1] === 30 && pri0.lo[0] < pri0.hi[0] && J(pri1) === J(['Zzz runs first', 'Aaa runs second']), { pri0, pri1 });
+    await openProject(page, FX.four);
+
     // ---------------------------------------------------------------- 7. battle starts
     const boss = await page.evaluate(() => Studio.testplay.options().troops.filter((t) => t.boss)[2]);
     const want7 = await page.evaluate((id) => { const b = Kit.bundle.current(), r = Studio.testplay.replayTo(b, id, Studio.testplay.golden(b).steps); return ENGINE_STORY.host.hash(r.state); }, boss.chapter);

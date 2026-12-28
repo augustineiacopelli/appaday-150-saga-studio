@@ -627,7 +627,9 @@ var SagaPlayer = (function () {
     if (P.enterPending === m.id) { P.enterPending = null; mv = list.filter(function (x) { return x.by === 'mapEnter' && x.map === m.id; })[0] || null; }
     if (!mv && !noAuto) {
       var h = H.hash(P.st);
-      mv = list.filter(function (x) { return x.by === 'autorun' && x.map === m.id && P.lastAuto !== x.evt + '@' + h; })[0] || null;
+      // Highest priority first, then ID: the same order the story engine uses after a move.
+      var pr = function (x) { return num((storyRec(x.evt) || {}).priority, 0); };
+      mv = list.filter(function (x) { return x.by === 'autorun' && x.map === m.id && P.lastAuto !== x.evt + '@' + h; }).sort(function (p, q) { return pr(q) - pr(p) || (p.evt < q.evt ? -1 : p.evt > q.evt ? 1 : 0); })[0] || null;
       if (mv) P.lastAuto = mv.evt + '@' + h;
     }
     if (mv) play(mv);
