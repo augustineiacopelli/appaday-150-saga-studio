@@ -224,7 +224,7 @@ async function testOpen(page, req) { return page.evaluate((r) => { Studio.testpl
         D.scene([{ op: 'changeMap', map: ow, at, dir }, { op: 'vehicle', kind }]); settle();
         const seen = [], cams = []; D.hold(dir);
         for (let i = 0; i < n * 8 + 4; i++) { D.tick(24, 24); const s = D.state(); seen.push([s.x, s.y].join()); }
-        D.hold(null); settle(); return { on: D.vehicle().on, at: [D.state().x, D.state().y], seen: [...new Set(seen)], mode: D.state().mode };
+        D.hold(null); settle(); return { on: D.vehicle().on, parked: D.stage().veh[kind], at: [D.state().x, D.state().y], seen: [...new Set(seen)], mode: D.state().mode };
       };
       out.row = row; out.col = col; out.W = W; out.H = H;
       out.shipE = go('ship', [W - 2, row], 'right', 4); out.shipW = go('ship', [1, row], 'left', 4);
@@ -238,6 +238,7 @@ async function testOpen(page, req) { return page.evaluate((r) => { Studio.testpl
     const crossed = (r, axis, to) => r.on && r.mode === 'field' && (axis === 'x' ? r.at[0] : r.at[1]) === to || (axis === 'x' ? Math.abs(r.at[0] - to) : Math.abs(r.at[1] - to)) <= 1 && !!r.on;
     check('a ship sails off the right edge and in at the left, and back the other way', crossed(round.shipE, 'x', 2) && crossed(round.shipW, 'x', round.W - 3) && round.shipE.at[1] === round.row, round);
     check('an airship flies over the top to the bottom, and back', crossed(round.airN, 'y', round.H - 3) && crossed(round.airS, 'y', 2) && round.airN.at[0] === round.col, round);
+    check('a vessel a scene boards is not also left standing where it was boarded', [round.shipE, round.shipW, round.airN, round.airS].every((r) => r.parked === null), round);
     check('the view shows the far side at the edge, not black, and nothing faults', round.black < 0.02 && round.faults === 0, round);
     await page.screenshot({ path: path.join(OUT, 'phase5-seam.png') });
 

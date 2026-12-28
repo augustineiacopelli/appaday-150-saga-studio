@@ -693,7 +693,7 @@ var SagaPlayer = (function () {
           var vv = vehOf();
           // A vessel a scene borrows goes back where it was, so a cutscene never moves the party's own ship or hands them one.
           if (e.act === 'leave') { if (vv.on === vk) { vv.on = null; vv[vk] = FX.lent ? FX.lent[vk] || null : { x: vw.x, y: vw.y }; } FX.lent = null; }
-          else { FX.lent = { ship: copy(vv.ship), airship: copy(vv.airship) }; vv.on = vk; vv[vk] = { x: vw.x, y: vw.y }; }
+          else { FX.lent = { ship: copy(vv.ship), airship: copy(vv.airship) }; vv.on = vk; vv[vk] = null; }
           syncShell();
         } else toast(e.act === 'leave' ? 'You leave the vessel.' : 'A vessel is yours to command.');
         nextEffect(); return;
