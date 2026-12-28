@@ -242,6 +242,47 @@ async function testOpen(page, req) { return page.evaluate((r) => { Studio.testpl
     check('the view shows the far side at the edge, not black, and nothing faults', round.black < 0.02 && round.faults === 0, round);
     await page.screenshot({ path: path.join(OUT, 'phase5-seam.png') });
 
+    // ---------------------------------------------------------------- 6e. whoever leaves the party takes what they carry
+    await openProject(page, FX.four);
+    const cast0 = await page.evaluate(() => {
+      Studio.enter('story');
+      const b = Kit.bundle.current(), E = STORY.events, ch = STORY.chapters(b).map((c) => c.id), towns = STORY.world.list('map_', b).filter((m) => m.kind === 'town' && m.chapter === ch[0]), t2 = towns[1] || STORY.world.list('map_', b).filter((m) => m.kind !== 'overworld' && m.kind !== 'town' && m.chapter === ch[0])[0], ow = STORY.world.overworld(b);
+      const chr = Object.values(b.rules.chr_), who = chr.filter((c) => c.name === 'Guard')[0].id, lead = chr.filter((c) => c.name === 'Courier')[0].id;
+      const eq = JSON.parse(JSON.stringify(Object.values(b.rules.eqp_).filter((e) => e.slot === 'weapon')[0])); eq.id = 'eqp_royal_blade_test'; eq.name = 'Royal Blade'; eq.tier = 9; eq.price = 500; b.rules.eqp_[eq.id] = eq; Kit.index.invalidate();
+      const mk = (name, map, chapter, act) => { const r = E.add({ name, chapter, map, trigger: 'autorun' }, b); E.updatePage(r.record.id, 0, { cond: null, once: true, cmds: [{ op: 'party', chr: who, act }] }, b); return r.ok; };
+      return { ok: mk('Taken', t2.id, ch[0], 'leave') && mk('Found', ow.id, ch[3], 'join'), who, lead, eq: eq.id, t1: towns[0].id, t2: t2.id, ow: ow.id, ch2: ch[1], at: { [t2.id]: t2.exits[0].arrive || t2.exits[0].at, [ow.id]: ow.start }, mats: Object.keys(b.rules.mat_), err: STORY.checks.run(b).errors };
+    });
+    o = await testOpen(page, { kind: 'map', map: cast0.t1 });
+    f = await frameOf(page);
+    const cast1 = await f.evaluate((x) => {
+      const D = SagaPlayer.debug; D.pause(true); D.encounters(false); const settle = () => { for (let i = 0; i < 120; i++) { if (D.state().text) D.press('a'); D.tick(50, 25); } };
+      settle();
+      const of = (c) => { const m = D.party().filter((y) => y.chr === c)[0]; return m ? { eq: m.equipment.slice().sort(), mat: m.materia.map((y) => y.mat).sort() } : null; };
+      const to = (map) => { D.scene([{ op: 'changeMap', map, at: x.at[map], dir: 'up' }]); settle(); for (const d of ['up', 'left', 'right', 'down']) { D.hold(d); D.tick(230, 23); D.hold(null); settle(); } };
+      const out = { order0: D.party().map((m) => m.chr) };
+      // the Guard wears the only bought blade, with a Seed set in it that the party has one copy of
+      let s = D.snapshot(); const mat = D.party().reduce((l, m) => l.concat(m.materia.map((y) => y.mat)), [])[0];
+      s.shell.owned = { [x.eq]: 1 }; s.shell.gear = {}; D.party().forEach((m) => { s.shell.gear[m.chr] = { equipment: {}, materia: [] }; });
+      s.shell.gear[x.who] = { equipment: { weapon: x.eq }, materia: [{ eqp: x.eq, slot: 0, mat }] };
+      out.restored = D.restore(s); settle(); out.mat = mat; out.before = of(x.who);
+      to(x.t2);
+      out.goneAt = D.party().map((m) => m.chr); out.away = D.shell().away;
+      // someone else tries to use both while the Guard is gone
+      s = D.snapshot(); s.shell.gear[x.lead] = { equipment: { weapon: x.eq }, materia: [{ eqp: 'eqp_none', slot: 0, mat }] }; s.shell.gear[x.lead].materia[0].eqp = of(x.lead).eq.filter((e) => /blade/.test(e))[0] || of(x.lead).eq[0];
+      out.restored2 = D.restore(s); settle(); out.lead = of(x.lead);
+      s = D.snapshot(); s.shell.gear[x.lead] = { equipment: {}, materia: [] }; D.restore(s); settle();
+      to(x.ow);
+      out.back = of(x.who); out.order1 = D.party().map((m) => m.chr); out.awayAfter = Object.keys(D.shell().away || {}).length; out.owned = D.shell().owned; out.faults = D.faults().length;
+      return out;
+    }, cast0);
+    check('someone who leaves takes their gear and Seeds, and no one else can use them while they are gone, even after a save', cast0.ok && cast0.err === 0 && cast1.before && cast1.before.eq.includes(cast0.eq) && cast1.before.mat.includes(cast1.mat) && !cast1.goneAt.includes(cast0.who) && cast1.away && cast1.away[cast0.who] && cast1.lead && !cast1.lead.eq.includes(cast0.eq) && !cast1.lead.mat.includes(cast1.mat), { cast0, cast1 });
+    check('coming back, they have all of it and their old place', J(cast1.back) === J(cast1.before) && J(cast1.order1) === J(cast1.order0) && cast1.awayAfter === 0 && cast1.owned[cast0.eq] === 1 && cast1.faults === 0, cast1);
+    o = await testOpen(page, { kind: 'chapter', chapter: cast0.ch2 });
+    f = await frameOf(page);
+    const cast2 = await f.evaluate(() => ({ party: SagaPlayer.debug.party().map((m) => m.chr), away: Object.keys(SagaPlayer.debug.shell().away || {}) }));
+    check('a test that starts after someone left starts without them', o.ok && cast2.party.length === 2 && !cast2.party.includes(cast0.who) && J(cast2.away) === J([cast0.who]), cast2);
+    await openProject(page, FX.four);
+
     // ---------------------------------------------------------------- 7. battle starts
     const boss = await page.evaluate(() => Studio.testplay.options().troops.filter((t) => t.boss)[2]);
     const want7 = await page.evaluate((id) => { const b = Kit.bundle.current(), r = Studio.testplay.replayTo(b, id, Studio.testplay.golden(b).steps); return ENGINE_STORY.host.hash(r.state); }, boss.chapter);

@@ -938,6 +938,8 @@ Each page is a list of commands. There are 25 kinds.
 | Travel | Change map, Board or leave a vehicle |
 | Scene staging | Place a character, Remove a character, Move the camera, Camera back to the player |
 
+**Party member joins or leaves** changes who is along. Whoever leaves takes what they are wearing and the Seeds set in it, and no one else can wear, set or sell those while they are gone. If they join again later they return with all of it, in the same place in the party. If the story never brings them back, as with a death, their things are gone with them. To take someone during a cutscene, put the step in the event that plays the scene, right after it.
+
 **Scene staging** is how a cutscene looks like a play. **Place a character** puts a character from your Rules on the current map at a cell you choose, drawn with their field sprite. **Move someone** and **Turn someone** work on that character as well as on the player and on people already on the map. **Move the camera** glides the view to a cell and holds it there until **Camera back to the player**. To sail, stand the player at the ship's starting cell, **Board** the ship, then **Move someone** with the player as the mover: the camera follows the ship. **Leave** the ship at the end. Characters placed in a scene are taken away when the scene ends.
 
 The **Scenes** tab writes the same steps as a screenplay, one to a line. Press **Screenplay guide** there for the whole list.
