@@ -1020,6 +1020,8 @@ The game runs in any modern browser, on a computer or a phone.
 | B (cancel, back) | Escape, X, or Backspace |
 | Menu | M |
 
+The ship and the airship go on around the world: sail or fly off one edge and you come in at the opposite one. The ship lands by facing open shore and pressing confirm. The airship flies over everything except a locked gate and lands on open ground, and from the overworld the menu's **Airship** entry flies straight to any place you can enter.
+
 On a phone, the touch controls from the Interface tab appear on screen. The menu has **Status**, **Equip and Materia**, **Items**, **Journal**, **Airship**, **Save**, and **Settings**. The game saves automatically and also offers three save slots. Up to four party members fight at once.
 
 Gear and seeds are owned by copy. The game issues each member the starting gear for the current tier, and anything extra has to be bought once for each person who wears it. A seed you own two of can be worn by two people, or twice by nobody: each person wears a given seed at most once. In **Equip and Materia** the seed list shows how many copies are free, for example "(1 of 2 free)", and picking a seed that every copy of is worn takes it from the person who had it.

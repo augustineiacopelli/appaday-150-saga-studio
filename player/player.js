@@ -232,15 +232,33 @@ var SagaPlayer = (function () {
       }
       if (!w.moving && held && P.mode === 'field') {
         w.dir = held;
-        var d = DIRS[held], nx = w.x + d[0], ny = w.y + d[1];
+        var d = DIRS[held], nx = w.x + d[0], ny = w.y + d[1], c = hooks.wrap ? hooks.wrap(nx, ny) : null, ox = 0, oy = 0;
+        // Over the edge of the world: the cell is on the far side, and the glide starts one cell beyond it.
+        if (c) { ox = c[0] - nx; oy = c[1] - ny; nx = c[0]; ny = c[1]; }
         if (hooks.before && hooks.before(w, nx, ny)) return w;
-        if (hooks.canEnter(nx, ny)) { w.moving = { from: [w.x, w.y], t: 0 }; w.x = nx; w.y = ny; w.blocked = null; }
+        if (hooks.canEnter(nx, ny)) { w.moving = { from: [w.x + ox, w.y + oy], t: 0 }; w.x = nx; w.y = ny; w.blocked = null; }
         else { if (!w.blocked || w.blocked[0] !== nx || w.blocked[1] !== ny) { w.blocked = [nx, ny]; if (hooks.bump) hooks.bump(w, nx, ny); } }
       }
       if (!w.moving && !held) { w.walkT = 0; w.blocked = null; }
       return w;
     };
     return w;
+  }
+  // The overworld is round: a ship or an airship that leaves one edge comes in at the opposite one, and the view scrolls over the
+  // seam. A world smaller than the screen does not wrap. On foot the edge stays an edge, so no gate can be walked around.
+  function wraps(m) { return !!m && m.kind === 'overworld' && m.w * G.T > G.W && m.h * G.T > G.H; }
+  function mod(n, k) { return ((n % k) + k) % k; }
+  function wrapCell(x, y) { var m = curMap(); return wraps(m) && mounted() && (x < 0 || y < 0 || x >= m.w || y >= m.h) ? [mod(x, m.w), mod(y, m.h)] : null; }
+  // The copy of a place on the round world nearest the middle of the view, in cells.
+  function nearView(m, cam, at) {
+    if (!wraps(m)) return at;
+    var cx = (cam.x + G.W / 2) / G.T, cy = (cam.y + G.H / 2) / G.T;
+    return [at[0] + Math.round((cx - at[0]) / m.w) * m.w, at[1] + Math.round((cy - at[1]) / m.h) * m.h];
+  }
+  function drawGround(ctx, m, cam, t, opts) {
+    var d = m.drawAs || m, Wp = m.w * G.T, Hp = m.h * G.T;
+    if (!wraps(m)) { ET.drawMap(ctx, G.cache, d, cam, t, opts); return; }
+    for (var j = Math.floor(cam.y / Hp); j <= Math.floor((cam.y + G.H - 1) / Hp); j++) for (var i = Math.floor(cam.x / Wp); i <= Math.floor((cam.x + G.W - 1) / Wp); i++) ET.drawMap(ctx, G.cache, d, { x: cam.x - i * Wp, y: cam.y - j * Hp, w: G.W, h: G.H }, t, opts);
   }
   function curMap() { return WD.maps[P.shell.map] || mapData(P.shell.map); }
   // Someone whose only job on the map is to join the party leaves it once they have joined.
@@ -268,7 +286,7 @@ var SagaPlayer = (function () {
   // P.shell.veh = {on: null | 'ship' | 'airship', ship: {x, y} | null, airship: {x, y} | null}. A vehicle the party holds the key
   // to sits parked on the overworld where it was left. Walking into it boards it. The ship sails on water only and the party
   // steps ashore onto the land it faces (A). The airship flies over anything except a gate that is still locked and lands on
-  // open ground (A). On foot the party never enters water, even while it holds the ship.
+  // open ground (A). On foot the party never enters water, even while it holds the ship. Both wrap around the world's edges.
   function vehOf() { var v = P.shell.veh; if (!isObj(v)) v = P.shell.veh = { on: null, ship: null, airship: null }; return v; }
   function mounted() { var m = curMap(); return m && m.kind === 'overworld' ? vehOf().on : null; }
   function parkedAt(x, y, kind) {
@@ -403,6 +421,7 @@ var SagaPlayer = (function () {
   function makeWalker() {
     P.walker = createWalker([P.shell.x, P.shell.y], P.shell.dir, {
       canEnter: function (x, y) { return passable(curMap(), x, y, heldKeys()); },
+      wrap: wrapCell,
       before: function (w, x, y) {
         var t = transferFor(curMap(), x, y, heldKeys());
         if (!t) return false;
@@ -468,7 +487,7 @@ var SagaPlayer = (function () {
     if (rollEncounter(m, w.x, w.y)) return;
     afterQuiet();
   }
-  function facing() { var w = P.walker, d = DIRS[w.dir]; return [w.x + d[0], w.y + d[1]]; }
+  function facing() { var w = P.walker, d = DIRS[w.dir]; return wrapCell(w.x + d[0], w.y + d[1]) || [w.x + d[0], w.y + d[1]]; }
   function bumpInto(x, y) {
     var m = curMap(), mv = stepMoveAt(m.id, x, y);
     if (mv) { play(mv); return; }
@@ -2436,6 +2455,7 @@ var SagaPlayer = (function () {
   function camera(m) {
     var T = G.T, w = P.walker, Wpx = m.w * T, Hpx = m.h * T, px = (w ? w.fx : 0) * T + T / 2, py = (w ? w.fy : 0) * T + T / 2;
     if (CAMFX) { px = CAMFX.cur[0] * T + T / 2; py = CAMFX.cur[1] * T + T / 2; }
+    if (wraps(m)) return { x: Math.round(px - G.W / 2), y: Math.round(py - G.H / 2), w: G.W, h: G.H };
     var cx = Wpx <= G.W ? (Wpx - G.W) / 2 : clamp(px - G.W / 2, 0, Wpx - G.W), cy = Hpx <= G.H ? (Hpx - G.H) / 2 : clamp(py - G.H / 2, 0, Hpx - G.H);
     return { x: Math.round(cx), y: Math.round(cy), w: G.W, h: G.H };
   }
@@ -2525,7 +2545,7 @@ var SagaPlayer = (function () {
     if (!m) return;
     var cam = camera(m);
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, G.W, G.H);
-    try { ET.drawMap(ctx, G.cache, m.drawAs || m, cam, t); } catch (e) { /* a broken tile draws nothing */ }
+    try { drawGround(ctx, m, cam, t); } catch (e) { /* a broken tile draws nothing */ }
     var sprites = [];
     (WD.npcsByMap[m.id] || []).forEach(function (n) {
       if (npcGone(n)) return;
@@ -2535,7 +2555,7 @@ var SagaPlayer = (function () {
     });
     keys(STAGE).forEach(function (id) {
       var a = STAGE[id]; if (!a || a.map !== m.id) return;
-      var ss = stageSprite(id, a.look), at = drawPos(a, a.at);
+      var ss = stageSprite(id, a.look), at = nearView(m, cam, drawPos(a, a.at));
       if (at[0] * T + T < cam.x || at[0] * T > cam.x + G.W + T || at[1] * T + T < cam.y || at[1] * T > cam.y + G.H + T * 2) return;
       sprites.push({ y: at[1] + 0.005, draw: function () {
         var x = Math.round(at[0] * T + T / 2 - cam.x), y = Math.round(at[1] * T + T - 1 - cam.y);
@@ -2556,6 +2576,7 @@ var SagaPlayer = (function () {
     var w = P.walker, spr = leaderSprite(), vo = m.kind === 'overworld' ? vehOf().on : null;
     if (m.kind === 'overworld') ['ship', 'airship'].forEach(function (k) {
       var q = vehOf()[k]; if (!q) return;
+      var qn = nearView(m, cam, [q.x, q.y]); q = { x: qn[0], y: qn[1] };
       if (q.x * T + T < cam.x || q.x * T > cam.x + G.W + T || q.y * T + T < cam.y || q.y * T > cam.y + G.H + T * 2) return;
       sprites.push({ y: q.y + (k === 'airship' ? 0.005 : 0.002), draw: function () { drawVehicle(ctx, k, q.x * T + T / 2 - cam.x, q.y * T + T - 1 - cam.y, { flying: false }); } });
     });
@@ -2567,7 +2588,7 @@ var SagaPlayer = (function () {
       ctx.fillStyle = '#f0f0f0'; ctx.fillRect(x - 4, y - 12, 8, 12);
     } });
     sprites.sort(function (a, b) { return a.y - b.y; }).forEach(function (s) { s.draw(); });
-    try { ET.drawMap(ctx, G.cache, m.drawAs || m, cam, t, { layer: 'above' }); } catch (e) { /* fine */ }
+    try { drawGround(ctx, m, cam, t, { layer: 'above' }); } catch (e) { /* fine */ }
   }
   function drawWindowText(ctx, t) {
     var tx = TXT.cur, u = G.u, font = G.font, line = font.line * u, padX = 8 * u, padY = 6 * u;
