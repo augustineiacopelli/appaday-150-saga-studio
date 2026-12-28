@@ -194,8 +194,10 @@
       chapter = trp.chapter || chs[0].id;
     }
     if (chapterIndex(b, chapter) < 0) return { ok: false, reason: 'Choose a chapter to start in.' };
-    var game = ES.host.load(b), first = chapterIndex(b, chapter) === 0, g = first ? { steps: [] } : goldenAt(b) || hintFor(b), r = null;
-    if (g && g.steps) r = TP.replayTo(b, chapter, g.steps, game);
+    var game = ES.host.load(b), first = chapterIndex(b, chapter) === 0, g = goldenAt(b) || hintFor(b), r = null;
+    // The first chapter may need no path at all. When its opening asks something, the path has the answers, as for any chapter.
+    if (first) r = TP.replayTo(b, chapter, [], game);
+    if (!(r && r.ok) && g && g.steps) r = TP.replayTo(b, chapter, g.steps, game);
     if (!r || !r.ok) {
       if (quick && !goldenAt(b)) return { ok: false, needsPath: true, reason: 'The path to that chapter has to be worked out first.' };
       g = TP.golden(b);

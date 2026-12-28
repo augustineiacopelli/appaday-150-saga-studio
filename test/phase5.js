@@ -226,6 +226,8 @@ async function testOpen(page, req) { return page.evaluate((r) => { Studio.testpl
         const late = TP.options().scenes.filter((x) => x.chapter === id)[0];
         out.scene = late ? await go({ kind: 'scene', scene: late.id }) : null;
         Storage.prototype.setItem = set;
+        const c1 = TP.options().chapters[0].id, s1 = TP.options().scenes.filter((x) => x.chapter === c1)[0];
+        out.first = s1 ? await go({ kind: 'scene', scene: s1.id }) : null;
         TP.replayTo = () => ({ ok: false, reason: 'does not play' });
         out.noReplay = await go({ kind: 'chapter', chapter: id });
       } finally { Storage.prototype.setItem = set; TP.replayTo = replay; TP.golden = golden; C.walkAsync = sliced; TP.close(true); }
@@ -233,6 +235,7 @@ async function testOpen(page, req) { return page.evaluate((r) => { Studio.testpl
     }, lateChap);
     check('with browser storage full the path just found still starts the chapter, with no walk in one pass', wait4.full.pending && wait4.full.ok && wait4.full.single === 0, wait4.full);
     check('and a cut scene in that chapter then starts at once', !!wait4.scene && !wait4.scene.pending && wait4.scene.ok && wait4.scene.single === 0, wait4.scene);
+    check('a cut scene in the first chapter starts without the whole walk, opening and all', !!wait4.first && wait4.first.ok && wait4.first.single === 0 && !wait4.first.walked, wait4.first);
     check('a path that does not play has the whole story checked in slices, then says why', wait4.noReplay.pending && !wait4.noReplay.ok && wait4.noReplay.reason === 'does not play' && wait4.noReplay.walked && wait4.noReplay.single === 0, wait4.noReplay);
     await openProject(page, FX.four);
 
