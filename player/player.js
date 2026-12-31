@@ -612,6 +612,8 @@ var SagaPlayer = (function () {
     if (r && r.gameover) { gameOver(); return; }
     if (P.st && P.st.ending) { ending(); return; }
     P.mode = 'field';
+    // Music (or silence) a cutscene called for ends with it: the place it leaves the player in plays its own again.
+    if (ix.music && ix.staged && P.storyMusic) { P.storyMusic = null; playMusic(locationMusic()); }
     if (ix.kind === 'new') { P.enterPending = P.shell.map; if (!P.storyMusic) playMusic(locationMusic()); }
     autosave();
     if (ix.after) { ix.after(); return; }
@@ -657,6 +659,7 @@ var SagaPlayer = (function () {
       case 'flash': FX.flash = { t: 0, ms: clamp(num(e.frames, 20), 1, 120) * 1000 / 60, color: e.color || 'white' }; FX.wait = FX.flash.ms * 0.6; FX.after = nextEffect; return;
       case 'shake': FX.shake = { t: 0, ms: clamp(num(e.frames, 40), 1, 300) * 1000 / 60, power: clamp(num(e.power, 2), 1, 3) }; nextEffect(); return;
       case 'music':
+        if (IX) IX.music = true;
         if (e.stop === true) { stopMusic(400); P.storyMusic = 'stop'; }
         else if (e.mus) { P.storyMusic = e.mus; playTrack(e.mus); }
         else if (e.role) { P.storyMusic = e.role; playMusic(e.role); }
@@ -684,6 +687,7 @@ var SagaPlayer = (function () {
       case 'moveActor': startMoveActor(e); return;
       case 'changeMap': {
         STAGE = {}; CAMFX = null;  // a new map is a new stage
+        if (IX) IX.staged = true;
         var at = Array.isArray(e.at) ? e.at : (worldRec(e.map) && worldRec(e.map).kind === 'overworld' ? WD.owRec.start : null);
         var dest = mapData(e.map);
         if (dest && !at) { var ex = dest.exits[0]; at = ex ? ex.arrive : [Math.floor(dest.w / 2), Math.floor(dest.h / 2)]; }
@@ -1654,7 +1658,7 @@ var SagaPlayer = (function () {
     if (nw) list.appendChild(item('Continue', nw.save.chapter || '', function () { var e = restore(nw.save); if (e) toast(e); }));
     list.appendChild(item('New Game', '', function () { newGame(); }));
     if (allSlots().some(function (x) { return x.save; })) list.appendChild(item('Load Game', '', function () { slotsMenu('load', title); }));
-    list.appendChild(item('Load a save file', '', function () { pickSaveFile(function (s) { var e = restore(s); if (e) toast(e); }); }));
+    if (!onPi()) list.appendChild(item('Load a save file', '', function () { pickSaveFile(function (s) { var e = restore(s); if (e) toast(e); }); }));
     list.appendChild(item('Settings', '', function () { settingsMenu(title); }));
     win.appendChild(list);
     openOverlay(win, { kind: 'title', back: null });
@@ -2188,8 +2192,10 @@ var SagaPlayer = (function () {
     var row = el('div', 'sg-btns');
     if (mode === 'save') { var d = el('button', 'sg-back', 'Download save file'); d.type = 'button'; d.addEventListener('click', downloadSave); row.appendChild(d); }
     else { var l = el('button', 'sg-back', 'Load a save file'); l.type = 'button'; l.addEventListener('click', function () { pickSaveFile(function (s) { var e = restore(s); if (e) toast(e); }); }); row.appendChild(l); }
-    pn.body.appendChild(row);
-    pn.body.appendChild(el('p', 'sg-note', 'Saves live in this browser. A downloaded save file plays in any copy of this game.'));
+    if (!onPi()) {
+      pn.body.appendChild(row);
+      pn.body.appendChild(el('p', 'sg-note', 'Saves live in this browser. A downloaded save file plays in any copy of this game.'));
+    }
     if (mode === 'save' && P.mode !== 'menu') P.mode = 'menu';
     openOverlay(pn.win, { kind: 'menu', back: back || function () { closeOverlay(); if (P.mode === 'menu') P.mode = 'field'; } });
   }
@@ -2223,13 +2229,17 @@ var SagaPlayer = (function () {
     pn.body.appendChild(pick('Battle speed', 'speed', [[0.75, 'Calm'], [1, 'Normal'], [1.5, 'Quick'], [2, 'Fastest']]));
     pn.body.appendChild(pick('Random battles', 'encounters', [[true, 'On'], [false, 'Off (story only)']]));
     pn.body.appendChild(pick('Screen shape', 'screen', [['classic', 'Classic'], ['wide', 'Widescreen (16:9)']]));
-    pn.body.appendChild(pick('Touch controls', 'pad', [['auto', 'Automatic'], ['on', 'Always show'], ['off', 'Hide']]));
-    pn.body.appendChild(el('p', 'sg-note', 'Keyboard: arrows or WASD to move, Enter, Space, or Z to confirm, Escape or X to cancel, M for the menu.'));
+    if (!onPi()) pn.body.appendChild(pick('Touch controls', 'pad', [['auto', 'Automatic'], ['on', 'Always show'], ['off', 'Hide']]));
+    pn.body.appendChild(el('p', 'sg-note', onPi() ? 'Up and down choose a setting, left and right change it, B goes back. Hold Select and Start to quit the game.' : 'Keyboard: arrows or WASD to move, Enter, Space, or Z to confirm, Escape or X to cancel, M for the menu. In this list, left and right change a setting.'));
     openOverlay(pn.win, { kind: 'menu', back: back });
   }
 
   // ---------------------------------------------------------------- the page: canvas, overlays, toasts, layout
   var UI = { root: null, stage: null, cv: null, ctx: null, layer: null, pad: null, padCv: null, padCtx: null, toast: null, live: null, file: null, overlay: null, keys: null };
+  function onPi() {
+    if (/retropie/.test(String(window.location && window.location.hash || ''))) return true;
+    try { return Array.prototype.some.call(navigator.getGamepads(), function (p) { return !!p && p.id === 'RetroPie joystick'; }); } catch (e) { return false; }
+  }
   function buildDom(host) {
     var root = el('div', 'sg');
     root.setAttribute('role', 'application');
@@ -2254,6 +2264,11 @@ var SagaPlayer = (function () {
     var file = el('input'); file.type = 'file'; file.accept = '.json,application/json'; file.hidden = true;
     root.appendChild(file);
     host.appendChild(root);
+    // On a RetroPie the launcher opens the page with #retropie: no key hints, no mouse, no file pickers a controller cannot close.
+    var pi = onPi();
+    root.classList.toggle('is-pi', pi);
+    root.classList.toggle('mouse-idle', pi);
+    root.addEventListener('mousemove', function (e) { if (e.movementX || e.movementY) mouseIdle(false); });
     UI.root = root; UI.stage = stage; UI.cv = cv; UI.layer = layer; UI.toast = toastEl; UI.live = liveEl; UI.file = file; UI.pad = pad; UI.padCv = padCv; UI.keys = keysEl; UI.main = main;
   }
   // The player's own screen shape. Classic is the size the Charter set; Widescreen keeps its height and widens the view to
@@ -2351,10 +2366,23 @@ var SagaPlayer = (function () {
     try { list[i].focus({ preventScroll: false }); } catch (e) { list[i].focus(); }
     sfx('ui', 'move');
   }
+  function isSetting(n) { return !!n && (n.tagName === 'SELECT' || (n.tagName === 'INPUT' && n.type === 'range')); }
+  function changeSetting(n, btn) {
+    var was = n.value;
+    if (n.tagName === 'SELECT') { var c = n.options.length; if (c) n.selectedIndex = (n.selectedIndex + (btn === 'left' ? c - 1 : 1)) % c; }
+    else if (btn !== 'a') n.value = String(Number(n.value) + (btn === 'left' ? -5 : 5));
+    if (n.value === was) return;
+    var ev = document.createEvent('Event');
+    ev.initEvent(n.tagName === 'SELECT' ? 'change' : 'input', true, false);
+    n.dispatchEvent(ev);
+    sfx('ui', 'move');
+  }
   function overlayPress(btn) {
     var a = document.activeElement, inOverlay = UI.overlay && UI.overlay.node.contains(a);
-    if (btn === 'up' || btn === 'left') { if (inOverlay && a.tagName === 'INPUT' && a.type === 'range' && btn === 'left') return; moveFocus(-1); return; }
-    if (btn === 'down' || btn === 'right') { if (inOverlay && a.tagName === 'INPUT' && a.type === 'range' && btn === 'right') return; moveFocus(1); return; }
+    // A choice list or a slider: left and right change it, A steps a list to its next choice, up and down move on.
+    if (inOverlay && isSetting(a) && (btn === 'left' || btn === 'right' || btn === 'a')) { changeSetting(a, btn); return; }
+    if (btn === 'up' || btn === 'left') { moveFocus(-1); return; }
+    if (btn === 'down' || btn === 'right') { moveFocus(1); return; }
     if (btn === 'a') { if (inOverlay && a.tagName === 'BUTTON') a.click(); else { var f = focusables()[0]; if (f && f.tagName === 'BUTTON') f.click(); } return; }
     if (btn === 'b' || btn === 'menu') { if (UI.overlay && UI.overlay.back) { sfx('ui', 'cancel'); UI.overlay.back(); } else if (btn === 'menu' && UI.overlay && UI.overlay.kind === 'battle') { /* menu does nothing in battle */ } }
   }
@@ -2412,8 +2440,11 @@ var SagaPlayer = (function () {
   }
   function held() { return IN.keyHeld || IN.gpHeld || IN.padHeld || IN.ptrHeld || (P.autopilot ? P.autopilot.dir : null); }
   function stopWalking() { IN.keyHeld = null; IN.padHeld = null; IN.ptrHeld = null; if (P.autopilot) P.autopilot = null; }
+  // The row under a resting mouse pointer is lit only while the mouse is what the player is using.
+  function mouseIdle(on) { if (UI.root) UI.root.classList.toggle('mouse-idle', on); }
   function press(btn) {
     audioUnlock();
+    mouseIdle(true);
     if (UI.veil && !UI.veil.dataset.passive) return;
     if (P.mode === 'battle' && BT && BT.hold && TXT.cur) { if (btn === 'a' || btn === 'b') advanceText(); return; }
     if (UI.overlay) { overlayPress(btn); return; }
@@ -2428,7 +2459,7 @@ var SagaPlayer = (function () {
   function onKeyDown(e) {
     var t = e.target, tag = t && t.tagName;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
-    var inForm = tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA';
+    var inForm = (tag === 'SELECT' || tag === 'INPUT' || tag === 'TEXTAREA') && !(UI.overlay && isSetting(t));
     if (inForm && e.key !== 'Escape') return;
     var dir = KEYS[e.key], btn = BTN[e.key];
     if (UI.overlay) {
@@ -3131,6 +3162,7 @@ var SagaPlayer = (function () {
       scene: function (cmds) { begin({ kind: 'test', local: (cmds || []).map(function (c) { var e = copy(c); if (c.op === 'vehicle') e.vehicle = c.kind; e.kind = c.op; delete e.op; return e; }) }); },
       stage: function () { return { actors: copy(STAGE), cam: CAMFX ? { cur: CAMFX.cur.slice(), follow: !!CAMFX.follow } : null, veh: copy(vehOf()), at: P.walker ? [P.walker.x, P.walker.y] : null }; },
       shell: function () { return copy(P.shell); },
+      music: function () { return AU.role || (AU.want && (AU.want.role || AU.want.track)) || null; },
       giveKey: function (k) { P.shell.keys[k] = 1; return true; },
       moves: function () { return movesNow(); },
       faults: function () { return copy(P.faults); },
