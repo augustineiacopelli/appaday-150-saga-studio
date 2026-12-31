@@ -85,6 +85,8 @@ async function settleText(page) {
       const s1 = await settleText(r.page);
       const mv = await r.page.evaluate(() => SagaPlayer.debug.moves());
       check(fx + ': a new game plays the opening and lands on the contract\'s opening state', s1.mode === 'field' && s1.hash === d.opening.hash && s1.chapter === d.opening.chapter, { got: s1.hash, want: d.opening.hash });
+      const born = await r.page.evaluate(() => { const st = SagaPlayer.debug.state(), b = SagaPlayer.debug.bundle ? SagaPlayer.debug.bundle() : null; return { map: st.map, ow: SagaPlayer.debug.world().overworld }; });
+      check(fx + ': a new game opens inside the first town, not on the world map', !!born.map && born.map !== born.ow, born);
       check(fx + ': the first moves are the contract\'s first moves', J(mv) === J(d.opening.firstMoves), { got: mv.length, want: d.opening.firstMoves.length });
       const choices = [];
       d.golden.steps.forEach((s) => (s.choices || []).forEach((c) => choices.push(c)));

@@ -1670,6 +1670,9 @@ var SagaPlayer = (function () {
     closeOverlay();
     P.st = freshStory();
     P.shell = freshShell();
+    // The story opens inside the first chapter's own town, when it has one, not on the road outside it.
+    var home = chapterSite(P.st.chapter || (G.chapters[0] || {}).id), hm = home && home.role === 'start' && home.enter ? mapData(home.enter.map) : null;
+    if (hm && hm.kind === 'town' && siteOpen(home, heldKeys())) { P.shell.map = home.enter.map; P.shell.x = home.enter.at[0]; P.shell.y = home.enter.at[1]; P.shell.dir = 'up'; }
     P.actors = {}; P.statusMemo = null; P.storyMusic = null; P.faults = []; P.played = []; P.lastAuto = null;
     makeWalker();
     FX.fade = 1; FX.fadeFrom = 1; FX.fadeTo = 0; FX.fadeMs = 700; FX.fadeT = 0; FX.after = null;
