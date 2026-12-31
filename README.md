@@ -162,7 +162,7 @@ Boss speeches. The player pauses a fight when a foe's health crosses a `moments`
 
 Controllers and screen shape. The player reads a gamepad (D pad or left stick to move, button 0 as A, button 1 as B, Start or Y for the menu). Settings has a Screen shape choice, Classic or Widescreen (16:9). Widescreen widens the view from the Charter's 4:3 only when the Charter ratio is under 1.7.
 
-Raspberry Pi. Build game has a Raspberry Pi (RetroPie) button that writes `<slug>-retropie.zip`: `install.sh`, a launcher for the Ports menu that runs Chromium in kiosk mode, the game, and a README with the steps. Holding Select and Start quits. The Creator's Guide has the install walkthrough. It has not been tested on real Pi hardware yet.
+Raspberry Pi. Build game has a Raspberry Pi (RetroPie) button that writes `<slug>-retropie.zip`: `install.sh`, a launcher for the Ports menu that runs Chromium in kiosk mode, the game, and a README with the steps. Holding Select and Start quits. The Creator's Guide has the install walkthrough. The launcher (`tools/pi/launcher.sh`, embedded in `core/export.js` by `tools/pi/embed.js`) reads every joystick itself with its EmulationStation layout and sizes the window to the screen, after a first install on a Pi 3 B+ showed both were needed.
 
 Game Guide. `core/gameguide.js` writes a player's guide from the project: overview with a spoiler warning, controls, basics, party, a chapter by chapter walkthrough, bosses, bestiary, items, Seeds and magic, shops, side quests, rumors, endings, tips and glossary. Two buttons under Build game, Game Guide (HTML) and Game Guide (Markdown), need no Final stages. `node test/guide.js <bundle.json>` checks the output. Sections for parts a project lacks are left out.
 

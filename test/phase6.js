@@ -265,6 +265,7 @@ function scripts(html) { return [...html.matchAll(/<script([^>]*)>([\s\S]*?)<\/s
       check('pi: bash accepts ' + f + ' (bash -n)', okSyntax, why);
     }
     check('pi: the launcher points at the folder the installer makes, and the installer copies both files there', P[zmem.slug + '.sh'].indexOf('roms/ports/' + zmem.slug + '/game.html') > 0 && P['install.sh'].indexOf('$PORTS/' + zmem.slug + '/game.html') > 0 && P['install.sh'].indexOf('$PORTS/' + zmem.slug + '.sh') > 0);
+    check('pi: the launcher in the pack is tools/pi/launcher.sh with the game\'s names in it, and sizes the window and reads the joysticks', cp.spawnSync('node', ['tools/pi/embed.js', '--check'], { cwd: ROOT }).status === 0 && !/__SLUG__|__TITLE__/.test(P[zmem.slug + '.sh']) && /--window-size=/.test(P[zmem.slug + '.sh']) && /es_input\.cfg/.test(P[zmem.slug + '.sh']));
     check('pi: the README names the install steps, the quit chord and the bundle hash', /bash install\.sh/.test(P['README-RETROPIE.txt']) && /Select and Start/.test(P['README-RETROPIE.txt']) && P['README-RETROPIE.txt'].indexOf(zmem.hash) > 0 && !/[^\x00-\x7f]/.test(P['README-RETROPIE.txt']));
     const zman = JSON.parse(Z[zmem.slug + '-story-manifest.json']);
     check('folder: the manifest is Day 149\'s, for this bundle hash, with the Day 150 contract and nothing unresolved', zman.bundleHash === zmem.hash && zman.day150 && zman.day150.contract === 1 && !zman.unresolved.length && J(zman.day150.loadOrder) === J(KIT));
