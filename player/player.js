@@ -1905,6 +1905,7 @@ var SagaPlayer = (function () {
     list.appendChild(item('Return to title', '', function () { autosave(); title(); }));
     win.appendChild(list);
     openOverlay(win, { kind: 'menu', back: closeMenu });
+    warmWorldMap();
   }
   function bar(cur, max, cls) { var p = max > 0 ? Math.round(100 * cur / max) : 0; return '<div class="sg-bar ' + (cls || '') + '"><i style="width:' + p + '%"></i></div>'; }
   function statusMenu() {
@@ -2027,33 +2028,79 @@ var SagaPlayer = (function () {
     else { pn.body.appendChild(list); pn.body.appendChild(tip); }
     openOverlay(pn.win, { kind: 'menu', back: mainMenu });
   }
-  // The whole overworld drawn once at tile size, then fitted to the window. A gold marker is the party, or the site it is in.
+  // The small picture of the whole overworld behind the World map. Drawing every tile takes seconds on a slow computer, so it is
+  // made a square of land at a time, nearest the party first, while a menu is open, and kept: opening it again costs nothing.
+  // It is drawn anew only when the land itself changes (a pass opens).
+  var WMAP_CHUNK = 16, WMAP_SLICE = 8;
+  function worldPicture(om, at) {
+    var land = om.drawAs || om, T = G.T, j = WD.picture;
+    if (j && j.land === land) return j;
+    var k = Math.min(1, 640 / Math.max(om.w * T, om.h * T)), C = WMAP_CHUNK, todo = [], x, y;
+    for (y = 0; y < om.h; y += C) for (x = 0; x < om.w; x += C) todo.push([x, y]);
+    if (at) todo.sort(function (a, b) { return Math.max(Math.abs(b[0] + C / 2 - at[0]), Math.abs(b[1] + C / 2 - at[1])) - Math.max(Math.abs(a[0] + C / 2 - at[0]), Math.abs(a[1] + C / 2 - at[1])); });
+    j = WD.picture = { land: land, k: k, cv: makeCanvas(Math.round(om.w * T * k), Math.round(om.h * T * k)), todo: todo, timer: null, seen: null };
+    var big = makeCanvas(C * T, C * T), bx = big.getContext('2d'), out = j.cv.getContext('2d');
+    bx.imageSmoothingEnabled = false;
+    out.fillStyle = '#16305e'; out.fillRect(0, 0, j.cv.width, j.cv.height);
+    out.imageSmoothingEnabled = true; out.imageSmoothingQuality = 'high';
+    // Halved until it is within a factor of two, so fine detail blends instead of dropping out.
+    var halves = [], w = C * T;
+    while (k * C * T < 0.5 * w) { w = Math.ceil(w / 2); halves.push(makeCanvas(w, w)); }
+    halves.forEach(function (h) { var hx = h.getContext('2d'); hx.imageSmoothingEnabled = true; hx.imageSmoothingQuality = 'high'; });
+    function piece(c) {
+      bx.setTransform(1, 0, 0, 1, 0, 0); bx.globalAlpha = 1; bx.globalCompositeOperation = 'source-over';
+      bx.clearRect(0, 0, big.width, big.height);
+      try { ET.drawMap(bx, G.cache, land, { x: c[0] * T, y: c[1] * T, w: C * T, h: C * T }, 0); } catch (e) { bx.fillStyle = '#123'; bx.fillRect(0, 0, big.width, big.height); }
+      var from = big;
+      halves.forEach(function (h) { var hx = h.getContext('2d'); hx.clearRect(0, 0, h.width, h.height); hx.drawImage(from, 0, 0, h.width, h.height); from = h; });
+      var x0 = Math.round(c[0] * T * k), y0 = Math.round(c[1] * T * k), x1 = Math.round((c[0] + C) * T * k), y1 = Math.round((c[1] + C) * T * k);
+      out.drawImage(from, x0, y0, x1 - x0, y1 - y0);
+    }
+    function step() {
+      j.timer = null;
+      if (WD.picture !== j) return;
+      if (!UI.overlay || UI.overlay.kind !== 'menu') return;   // back in the field: the rest waits for the next menu
+      var t0 = now();
+      do { piece(j.todo.pop()); } while (j.todo.length && now() - t0 < WMAP_SLICE);
+      if (j.seen) j.seen();
+      if (j.todo.length) j.timer = setTimeout(step, 4);
+    }
+    j.go = function () { if (j.todo.length && !j.timer) j.timer = setTimeout(step, 4); };
+    return j;
+  }
+  function overworldSpot(om) {
+    var here = curMap(), se;
+    if (here && om && here.id === om.id) return [Math.round(P.walker ? P.walker.fx : P.shell.x), Math.round(P.walker ? P.walker.fy : P.shell.y)];
+    se = siteEnterOf(here && here.id);
+    return se && Array.isArray(se.entrance) ? se.entrance : null;
+  }
+  // Started as the main menu opens, so the picture is often ready by the time someone asks for it.
+  function warmWorldMap() { try { var om = WD.owRec ? mapData(WD.owRec.id) : null; if (om) worldPicture(om, overworldSpot(om)).go(); } catch (e) { /* the World map draws it when it opens */ } }
+  // The whole overworld fitted to the window. A gold marker is the party, or the site it is in.
   function worldMapMenu() {
     var pn = panel('World map', mainMenu), om = WD.owRec ? mapData(WD.owRec.id) : null, T = G.T;
     if (!om) { pn.body.appendChild(el('p', 'sg-dim', 'There is no world map in this game.')); openOverlay(pn.win, { kind: 'menu', back: mainMenu }); return; }
-    var full = makeCanvas(om.w * T, om.h * T), fx0 = full.getContext('2d'), held = heldKeys();
-    fx0.imageSmoothingEnabled = false;
-    try { ET.drawMap(fx0, G.cache, om, { x: 0, y: 0, w: om.w * T, h: om.h * T }, 0); } catch (e) { fx0.fillStyle = '#123'; fx0.fillRect(0, 0, full.width, full.height); }
-    fx0.setTransform(1, 0, 0, 1, 0, 0); fx0.globalAlpha = 1; fx0.globalCompositeOperation = 'source-over';
-    var sc = Math.min(1, 640 / Math.max(full.width, full.height)), mid = full;
-    while (sc < 0.5 * (mid.width / full.width)) { var h2 = makeCanvas(Math.ceil(mid.width / 2), Math.ceil(mid.height / 2)), hx = h2.getContext('2d'); hx.imageSmoothingEnabled = true; hx.imageSmoothingQuality = 'high'; hx.drawImage(mid, 0, 0, h2.width, h2.height); mid = h2; }
-    var cv = makeCanvas(Math.round(full.width * sc), Math.round(full.height * sc)), cx = cv.getContext('2d'), K = sc;
-    cx.imageSmoothingEnabled = true; cx.imageSmoothingQuality = 'high'; cx.drawImage(mid, 0, 0, cv.width, cv.height);
+    var at = overworldSpot(om), pic = worldPicture(om, at), K = pic.k, held = heldKeys(), cv = makeCanvas(pic.cv.width, pic.cv.height), cx = cv.getContext('2d');
     function dot(tx, ty, col, r) { var x = (tx * T + T / 2) * K, y = (ty * T + T / 2) * K; r *= K; cx.fillStyle = '#000'; cx.beginPath(); cx.arc(x, y, r + 2, 0, 6.2832); cx.fill(); cx.fillStyle = col; cx.beginPath(); cx.arc(x, y, r, 0, 6.2832); cx.fill(); }
-    var names = [];
+    var names = [], dots = [];
     (WD.owRec.sites || []).forEach(function (st) {
       if (!Array.isArray(st.entrance) || !siteOpen(st, held) || siteHidden(st)) return;
-      dot(st.entrance[0], st.entrance[1], st.role === 'boss' ? '#d05050' : '#f2f2f2', Math.max(6, om.w * T / 90));
+      dots.push([st.entrance[0], st.entrance[1], st.role === 'boss' ? '#d05050' : '#f2f2f2', Math.max(6, om.w * T / 90)]);
       names.push(nameOf(st.site));
     });
-    var here = curMap(), at = null;
-    if (here && here.id === om.id) at = [Math.round(P.walker ? P.walker.fx : P.shell.x), Math.round(P.walker ? P.walker.fy : P.shell.y)];
-    else { var se = siteEnterOf(here && here.id); if (se && Array.isArray(se.entrance)) at = se.entrance; }
-    if (at) dot(at[0], at[1], '#f2c94c', Math.max(8, om.w * T / 55));
+    if (at) dots.push([at[0], at[1], '#f2c94c', Math.max(8, om.w * T / 55)]);
+    function paint() {
+      cx.drawImage(pic.cv, 0, 0);
+      dots.forEach(function (d) { dot(d[0], d[1], d[2], d[3]); });
+      cv.classList.toggle('sg-worldmap-wait', pic.todo.length > 0);
+    }
     cv.className = 'sg-worldmap';
+    pic.seen = function () { if (document.contains(cv)) paint(); else pic.seen = null; };
+    paint();
     pn.body.appendChild(cv);
-    pn.body.appendChild(el('p', 'sg-dim', (at ? 'Gold is the party. ' : '') + 'White is a place you can reach, red is trouble.' + (names.length ? ' Places: ' + esc(names.join(', ')) + '.' : '')));
+    pn.body.appendChild(el('p', 'sg-dim sg-mapnote', (at ? 'Gold is the party. ' : '') + 'White is a place you can reach, red is trouble.' + (names.length ? ' Places: ' + esc(names.join(', ')) + '.' : '')));
     openOverlay(pn.win, { kind: 'menu', back: mainMenu, keepText: false });
+    pic.go();
   }
   function itemsMenu() {
     var pn = panel('Items', mainMenu), held = heldKeys(), any = false;

@@ -261,4 +261,4 @@ body {
 .sg-obj { display: block; font-size: 13px; line-height: 1.35; margin-top: 3px; opacity: 0.9; }
 /* On a TV (the RetroPie launcher), settings and notes are read from across the room. */
 .sg.is-pi .sg-select { font-size: 22px; }
-.sg.is-pi .sg-note { font-size: 18px; }
+.sg.is-pi .sg-note, .sg.is-pi .sg-mapnote { font-size: 18px; }
