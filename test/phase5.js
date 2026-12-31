@@ -326,6 +326,31 @@ async function testOpen(page, req) { return page.evaluate((r) => { Studio.testpl
     check('two events waiting on one map run highest priority first, as in the story engine', pri0.hi[1] === 30 && pri0.lo[0] < pri0.hi[0] && J(pri1) === J(['Zzz runs first', 'Aaa runs second']), { pri0, pri1 });
     await openProject(page, FX.four);
 
+    // ---------------------------------------------------------------- 6g. music after a scene, and settings without a mouse
+    const mu0 = await page.evaluate(() => {
+      Studio.enter('story');
+      const b = Kit.bundle.current(), E = STORY.events, ch = STORY.chapters(b)[0].id, t = STORY.world.list('map_', b).filter((m) => m.kind === 'town' && m.chapter === ch)[0], at = t.exits[0].arrive || t.exits[0].at;
+      const r = E.add({ name: 'Quiet scene', chapter: ch, map: t.id, trigger: 'autorun' }, b);
+      E.updatePage(r.record.id, 0, { cond: null, once: true, cmds: [{ op: 'changeMap', map: t.id, at, dir: 'up' }, { op: 'music', stop: true }, { op: 'text', speaker: null, lines: ['All is still.'] }, { op: 'changeMap', map: t.id, at, dir: 'up' }] }, b);
+      return { map: t.id };
+    });
+    o = await testOpen(page, { kind: 'map', map: mu0.map });
+    f = await frameOf(page);
+    const mu1 = await f.evaluate(() => { const D = SagaPlayer.debug, out = {}; D.pause(true); for (let i = 0; i < 200; i++) { const t = D.state().text; if (t && /All is still/.test((t.lines || []).join(' '))) { if (!('during' in out)) out.during = D.music(); } if (t) D.press('a'); D.tick(50, 25); } out.after = D.music(); out.mode = D.state().mode; return out; });
+    check('a scene that stops the music gives the town its own music back when it ends', mu1.during === null && mu1.after === 'town' && mu1.mode === 'field', mu1);
+    const se = await f.evaluate(() => {
+      const D = SagaPlayer.debug, out = {}; D.press('menu'); D.tick(100, 25);
+      const row = (re) => [...document.querySelectorAll('.sg-win button')].filter((x) => re.test(x.textContent))[0];
+      row(/Settings/).click();
+      const act = () => document.activeElement, lab = () => (act().closest('label') || {}).textContent || '';
+      const find = (re) => { for (let i = 0; i < 20 && !re.test(lab()); i++) D.press('down'); return re.test(lab()); };
+      out.shape = find(/Screen shape/); out.v0 = act().value; D.press('right'); out.v1 = act().value; D.press('a'); out.v2 = act().value; D.press('left'); out.v3 = act().value; D.press('left'); out.v4 = act().value;
+      out.vol = find(/Music volume/); const a = +act().value; D.press('left'); out.dv = +act().value - a; D.press('right'); D.press('a'); out.same = +act().value === a; out.open = !!D.state().overlay;
+      const h = document.querySelector('.sg').classList; out.idle = h.contains('mouse-idle'); D.press('b'); D.press('b'); localStorage.removeItem('saga150:settings'); return out;
+    });
+    check('settings change with the direction buttons and A, and A never leaves the screen', se.shape && se.v0 === 'classic' && se.v1 === 'wide' && se.v2 === 'classic' && se.v3 === 'wide' && se.v4 === 'classic' && se.vol && se.dv === -5 && se.same && se.open && se.idle, se);
+    await openProject(page, FX.four);
+
     // ---------------------------------------------------------------- 7. battle starts
     const boss = await page.evaluate(() => Studio.testplay.options().troops.filter((t) => t.boss)[2]);
     const want7 = await page.evaluate((id) => { const b = Kit.bundle.current(), r = Studio.testplay.replayTo(b, id, Studio.testplay.golden(b).steps); return ENGINE_STORY.host.hash(r.state); }, boss.chapter);

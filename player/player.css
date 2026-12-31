@@ -119,7 +119,7 @@ body {
   cursor: pointer;
 }
 .sg-item small { color: var(--muted); font-size: 0.82em; white-space: nowrap; }
-.sg-item:hover, .sg-item:focus-visible, .sg-item.is-on { background: rgba(255, 255, 255, 0.10); outline: none; }
+.sg:not(.mouse-idle) .sg-item:hover, .sg-item:focus-visible, .sg-item.is-on { background: rgba(255, 255, 255, 0.10); outline: none; }
 .sg-item:focus-visible::before, .sg-item.is-on::before {
   content: '';
   position: absolute;
@@ -184,6 +184,8 @@ body {
 .sg-select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .sg-field { display: grid; gap: 4px; margin: 6px 0; }
 .sg-field > span { color: var(--muted); font-size: 0.85em; }
+.sg-field:focus-within { background: rgba(255, 255, 255, 0.10); box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.10); }
+.sg-field:focus-within > span { color: var(--accent); }
 .sg-range { width: 100%; min-height: 44px; accent-color: var(--accent); }
 .sg-note { color: var(--muted); font-size: 0.82em; margin: 6px 0 0; }
 .sg-btns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
@@ -242,7 +244,7 @@ body {
 .sg.has-pad .sg-main { flex: 0 0 auto; }
 .sg-pad-cv { display: block; image-rendering: pixelated; touch-action: none; }
 .sg-keys { flex: 0 0 auto; color: #6f6e86; font-size: 12px; padding: 6px 8px 8px; text-align: center; }
-.sg.has-pad .sg-keys { display: none; }
+.sg.has-pad .sg-keys, .sg.is-pi .sg-keys { display: none; }
 .sg-keys kbd { display: inline-block; min-width: 1.6em; padding: 0 4px; border: 1px solid #3a3a52; border-radius: 3px; color: #b7b6cc; font: inherit; }
 .sg-keys a { color: #8f8ea8; display: inline-flex; align-items: center; min-height: 44px; padding: 0 8px; vertical-align: middle; }
 
@@ -257,3 +259,6 @@ body {
 .sg-desc { min-height: 2.6em; margin: 6px 4px 0; }
 
 .sg-obj { display: block; font-size: 13px; line-height: 1.35; margin-top: 3px; opacity: 0.9; }
+/* On a TV (the RetroPie launcher), settings and notes are read from across the room. */
+.sg.is-pi .sg-select { font-size: 22px; }
+.sg.is-pi .sg-note { font-size: 18px; }

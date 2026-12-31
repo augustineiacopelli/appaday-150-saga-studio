@@ -16,7 +16,7 @@ if [ "$1" = "--inside" ]; then
   [ -n "$SIZE" ] || SIZE="1280,720"
   echo "Screen $SIZE"
   xset s off -dpms 2>/dev/null
-  exec "$BROWSER" --kiosk --noerrdialogs --disable-infobars --disable-session-crashed-bubble --no-first-run --autoplay-policy=no-user-gesture-required --disable-features=Translate --user-data-dir="$HOME/.config/__SLUG__-chromium" --window-position=0,0 --window-size="$SIZE" $SAGA_FLAGS "file://$PLAY"
+  exec "$BROWSER" --kiosk --noerrdialogs --disable-infobars --disable-session-crashed-bubble --no-first-run --autoplay-policy=no-user-gesture-required --disable-features=Translate --user-data-dir="$HOME/.config/__SLUG__-chromium" --window-position=0,0 --window-size="$SIZE" $SAGA_FLAGS "file://$PLAY#retropie"
 fi
 
 if [ -z "$BROWSER" ] || [ ! -f "$GAME" ]; then
