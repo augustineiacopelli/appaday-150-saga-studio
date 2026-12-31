@@ -348,6 +348,14 @@ async function testOpen(page, req) { return page.evaluate((r) => { Studio.testpl
       out.vol = find(/Music volume/); const a = +act().value; D.press('left'); out.dv = +act().value - a; D.press('right'); D.press('a'); out.same = +act().value === a; out.open = !!D.state().overlay;
       const h = document.querySelector('.sg').classList; out.idle = h.contains('mouse-idle'); D.press('b'); D.press('b'); localStorage.removeItem('saga150:settings'); return out;
     });
+    const wm = await f.evaluate(async () => {
+      const D = SagaPlayer.debug, out = {}, row = () => [...document.querySelectorAll('.sg-win button')].filter((x) => /World map/.test(x.textContent))[0], wait = () => document.querySelector('.sg-worldmap').classList.contains('sg-worldmap-wait');
+      D.press('menu'); D.tick(100, 25); row().click(); out.early = wait();
+      for (let i = 0; i < 1500 && wait(); i++) await new Promise((r) => setTimeout(r, 20));
+      out.done = !wait(); const c = document.querySelector('.sg-worldmap'), a = c.toDataURL(); out.filled = a.length > 5000;
+      D.press('b'); row().click(); out.again = !wait() && document.querySelector('.sg-worldmap').toDataURL() === a; D.press('b'); D.press('b'); return out;
+    });
+    check('the World map opens at once, fills in while it is up, and is kept for next time', wm.early && wm.done && wm.filled && wm.again, wm);
     check('settings change with the direction buttons and A, and A never leaves the screen', se.shape && se.v0 === 'classic' && se.v1 === 'wide' && se.v2 === 'classic' && se.v3 === 'wide' && se.v4 === 'classic' && se.vol && se.dv === -5 && se.same && se.open && se.idle, se);
     await openProject(page, FX.four);
 
