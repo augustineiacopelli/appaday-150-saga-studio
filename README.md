@@ -95,7 +95,7 @@ The Story and Game stages carry a Test Play button, and the Game stage has the s
 
 | Start | What happens |
 | --- | --- |
-| New game | The title's New Game: the opening and all |
+| New game | The title's New Game: the opening and all, starting inside the first chapter's town |
 | Start of a chapter | The Studio replays Day 149's golden path (STORY.day150's golden.steps, the path the story checks proved) through ENGINE_STORY.host.play, every choice and battle answered as the path answered it, and stops the moment the chapter is the one asked for. The player lands where that chapter's opening put the party (the last changeMap after the chapter began), else at the chapter's start town, on exactly the state the replay reached |
 | On a map | The same replay to the map's chapter, then the player stands at the map's entrance (the site entrance, else where another map's exit arrives) |
 | A battle | The same replay to the troop's chapter, so the party is that chapter's with its gear tier and materia, then the fight starts at once. The outcome comes back to the Studio's bar; the story state is untouched |
