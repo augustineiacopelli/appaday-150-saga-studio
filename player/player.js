@@ -2389,11 +2389,13 @@ var SagaPlayer = (function () {
   function pollPad(dt) {
     var list = [];
     try { list = navigator.getGamepads ? navigator.getGamepads() : []; } catch (e) { list = []; }
-    var pad = null, i;
-    for (i = 0; i < (list ? list.length : 0); i++) if (list[i] && list[i].connected) { pad = list[i]; break; }
-    if (!pad) { GP.dir = null; GP.held = {}; IN.gpHeld = null; return; }
-    var b = function (n) { return !!(pad.buttons[n] && (pad.buttons[n].pressed || pad.buttons[n].value > 0.6)); };
-    var ax = pad.axes[0] || 0, ay = pad.axes[1] || 0, dir = null;
+    // Every connected controller plays: an arcade cabinet can show several, and the one in hand need not be the first.
+    var pads = [], i;
+    for (i = 0; i < (list ? list.length : 0); i++) if (list[i] && list[i].connected) pads.push(list[i]);
+    if (!pads.length) { GP.dir = null; GP.held = {}; IN.gpHeld = null; return; }
+    var b = function (n) { return pads.some(function (p) { return !!(p.buttons[n] && (p.buttons[n].pressed || p.buttons[n].value > 0.6)); }); };
+    var stick = function (n) { return pads.reduce(function (v, p) { var x = p.axes[n] || 0; return Math.abs(x) > Math.abs(v) ? x : v; }, 0); };
+    var ax = stick(0), ay = stick(1), dir = null;
     if (b(12) || ay < -0.55) dir = 'up'; else if (b(13) || ay > 0.55) dir = 'down'; else if (b(14) || ax < -0.55) dir = 'left'; else if (b(15) || ax > 0.55) dir = 'right';
     var btn = { a: b(0), b: b(1), menu: b(9) || b(3) };
     keys(btn).forEach(function (k) {

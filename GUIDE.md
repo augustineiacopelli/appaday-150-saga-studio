@@ -1044,7 +1044,7 @@ The finished game can run on a Raspberry Pi set up with RetroPie, so it sits in 
 6. Restart EmulationStation (Start menu, Quit, Restart EmulationStation). Open **Ports** and start your game.
 7. Play with the controller. D pad or left stick moves, A confirms, B goes back, Start opens the menu. Hold **Select and Start together** to quit back to EmulationStation.
 
-> **If the game does not start.** Run the launcher by hand to see its message: bash ~/RetroPie/roms/ports/your-game.sh. A message about no screens or an X server means running sudo dpkg-reconfigure x11-common and choosing Anybody. If the controller seems dead, press any button once after the game opens, because a browser only notices a controller after its first press. The README inside the zip lists these fixes and how to remove the game again.
+> **If the game does not start.** Run the launcher by hand to see its message: bash ~/RetroPie/roms/ports/your-game.sh. A message about no screens or an X server means running sudo dpkg-reconfigure x11-common and choosing Anybody. The buttons are the ones you set up in EmulationStation, and every joystick plugged into the Pi works, so if they are mixed up, run Configure Input there and start the game again. The README inside the zip lists these fixes and how to remove the game again.
 
 ### Sharing your game
 
