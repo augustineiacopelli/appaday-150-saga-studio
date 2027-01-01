@@ -924,7 +924,7 @@ A conversation is a graph of nodes. Each node has the **Lines** spoken, any **ef
 
 Events are the map's moments: a cutscene on entering town, an elder who speaks, a seal that breaks, a boss fight, an exit. The filters **Openers**, **Talk**, **Seals**, **Bosses**, **Exits**, **Finale**, and **Yours** sort them. Each event has **pages**, and the page on the right that passes its condition is the one that runs. Tick **Once** to make an event run a single time.
 
-A condition can be **All**, **Any**, or **None** of a group of tests, or one of these: **A flag**, **An item**, **The chapter**, **A quest**, or **Always**. Comparisons are **at least**, **more than**, **exactly**, **not equal to**, **at most**, and **fewer than**. Quest tests are **is at stage**, **is complete**, **has failed**, **has reached stage**, and **has started**.
+A condition can be **All**, **Any**, or **None** of a group of tests, or one of these: **A flag**, **An item**, **Who is in the party**, **The chapter**, **A quest**, or **Always**. Comparisons are **at least**, **more than**, **exactly**, **not equal to**, **at most**, and **fewer than**. Quest tests are **is at stage**, **is complete**, **has failed**, **has reached stage**, and **has started**.
 
 Each page is a list of commands. There are 25 kinds.
 
@@ -952,6 +952,7 @@ The **Scenes** tab writes the same steps as a screenplay, one to a line. Press *
 | `WALK Bianca: to 12,8` | Walks them to a cell. Studio finds the way around walls and people. |
 | `WALK Player + Bianca slow: down 4` | Walks people together. Counted steps go exactly where you say, through walls if need be. `slow` and `fast` set the pace. |
 | `FACE Bianca up` and `REMOVE Bianca` | Turns someone, or takes them off the map. |
+| `WITH Pico: SAY Pico: Here!` | Plays any one line only when that character is in the party. `WITHOUT Pico:` plays it only when they are not. Use it for anyone the player may never have found. A group walk leaves out whoever is not there. |
 | `CAMERA 14,8 90` and `CAMERA BACK 60` | Glides the view to a cell over that many frames, then back to the player. 60 frames is about a second. |
 | `BOARD ship` and `LEAVE ship` | Overworld only. The boat is borrowed for the scene: the party's own ship stays where it was. |
 

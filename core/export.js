@@ -538,12 +538,17 @@
       'if [ ! -f /etc/X11/Xwrapper.config ] || ! grep -q "^allowed_users=anybody" /etc/X11/Xwrapper.config; then',
       '  printf "allowed_users=anybody\\nneeds_root_rights=yes\\n" | sudo tee /etc/X11/Xwrapper.config >/dev/null',
       'fi',
+      'NEW=1; [ -f "$PORTS/' + slug + '.sh" ] && NEW=0',
       'mkdir -p "$PORTS/' + slug + '"',
       'cp "$HERE/game.html" "$PORTS/' + slug + '/game.html"',
       'cp "$HERE/' + slug + '.sh" "$PORTS/' + slug + '.sh"',
       'chmod +x "$PORTS/' + slug + '.sh"',
       'echo',
-      'echo "Installed. Restart EmulationStation (Start menu, Quit, Restart EmulationStation), then open Ports and choose ' + slug + '."'
+      'if [ "$NEW" = 1 ]; then',
+      '  echo "Installed. Restart EmulationStation (Start menu, Quit, Restart EmulationStation), then open Ports and choose ' + slug + '."',
+      'else',
+      '  echo "Updated. Saves are kept, and nothing needs restarting: open Ports and choose ' + slug + '."',
+      'fi'
     ]);
   };
   B.piReadme = function (o) {

@@ -29,7 +29,7 @@
    "file": "engines/engine-story.js",
    "global": "ENGINE_STORY",
    "owner": "149",
-   "sha256": "42726d4f0ddeaf3665a7cda51fe1b05606a3ce9341f9a8318ec195dfb7f5fccc"
+   "sha256": "172488ecbb825e806ca4da8e2dddb17c9707458bb451f736c16e81b89901fa94"
   }
  ],
  "files": [
@@ -471,8 +471,8 @@
    "path": "forge/149/story-quests.js",
    "owner": "149",
    "from": "src/story-quests.js",
-   "bytes": 52592,
-   "sha256": "d266278cba40f100c20c5e1b38b10e1e22dc7b657dd4e69e65f2e05f678480cf"
+   "bytes": 52651,
+   "sha256": "35c253cb681f1d2cf17bacc7b2ae89cc2302245263ea57be8a732f86941bcafd"
   },
   {
    "path": "forge/149/story-dialogue.js",
@@ -485,15 +485,15 @@
    "path": "forge/149/story-events.js",
    "owner": "149",
    "from": "src/story-events.js",
-   "bytes": 78220,
-   "sha256": "27a329da7482b0fbe1c3e68c458f366cc54c5152de56ce21e479401ddb2584e5"
+   "bytes": 78553,
+   "sha256": "3db07d9fe39a0596d6c7cac2bde06840c475f9ddc6ba10dcbfbdb2435dbc692a"
   },
   {
    "path": "forge/149/story-scenes.js",
    "owner": "149",
    "from": "src/story-scenes.js",
-   "bytes": 53762,
-   "sha256": "fa40f918ce6a03e063a08af4e1f2af0dc2d87b31a5fdd1986ca8de5b6a8377c4"
+   "bytes": 55049,
+   "sha256": "9855fabf34b763f4c7b9d1a5f61c7c38ef0a1d84f33bfe84e4b8cb76f880841a"
   },
   {
    "path": "forge/149/story-endings.js",
@@ -513,8 +513,8 @@
    "path": "forge/149/story-day150.js",
    "owner": "149",
    "from": "src/story-day150.js",
-   "bytes": 8930,
-   "sha256": "2d90d2321c3a2f03f5b4bce119be9e41b50929612392b6d3b9f21e66968d9659"
+   "bytes": 8936,
+   "sha256": "4e1270d8d9acaa95062a039e6682a5d3025dde6f87cbf9863b9278c329bad9bc"
   },
   {
    "path": "forge/149/ws-flags.js",
@@ -527,8 +527,8 @@
    "path": "forge/149/ws-cond.js",
    "owner": "149",
    "from": "src/ws-cond.js",
-   "bytes": 10768,
-   "sha256": "5d5faf21f5e36116b6b84d45748e2785543a6dbf47403312db850360544553b9"
+   "bytes": 11137,
+   "sha256": "c0d974bd984fd3a74c1eb8e5e892cc636e678438b56a1cec8ddf542e31201b49"
   },
   {
    "path": "forge/149/ws-quests.js",
@@ -660,8 +660,8 @@
    "path": "engines/engine-story.js",
    "owner": "149",
    "from": "repository root engine-story.js",
-   "bytes": 165974,
-   "sha256": "42726d4f0ddeaf3665a7cda51fe1b05606a3ce9341f9a8318ec195dfb7f5fccc"
+   "bytes": 168047,
+   "sha256": "172488ecbb825e806ca4da8e2dddb17c9707458bb451f736c16e81b89901fa94"
   },
   {
    "path": "core/styles.js",
@@ -674,15 +674,15 @@
    "path": "core/engine-text.js",
    "owner": "derived",
    "from": "the five engine files as strings, plus the ENGINE:BATTLE fence text Kit.engine.source() returns",
-   "bytes": 771756,
-   "sha256": "f4c05fdcd906b746af0d2e67793cc55b09e4bb9c826b208927d74cd8e7cae6a3"
+   "bytes": 773856,
+   "sha256": "1063d1535ce4fbfca7de431ffaa1615c3e7266a4f7baa637b7fe4a54fed88ab1"
   },
   {
    "path": "core/player-text.js",
    "owner": "derived",
    "from": "player/player.js and player/player.css as strings with their sha256, for Build game",
-   "bytes": 235644,
-   "sha256": "c6249776921e7c176a03ebb7b46c982732a551d7cba311e2979c265abe58f7ca"
+   "bytes": 235660,
+   "sha256": "39cb3bdf4536d4e017fd9bba0a5d7e47b007f8a0d22fced63c90d54032acb202"
   }
  ]
 }
