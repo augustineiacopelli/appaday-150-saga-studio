@@ -99,6 +99,8 @@ async function settleText(page) {
       check(fx + ': no runtime fault on the way', !(g.faults || []).length && !r.errors.length, { faults: g.faults, errors: r.errors });
       const sh = await r.page.evaluate(() => SagaPlayer.debug.state());
       check(fx + ': the ending screen shows', sh.mode === 'ending' && sh.overlay === 'ending', sh.mode);
+      const lit = await r.page.evaluate(() => { SagaPlayer.debug.tick(2500); const cv = document.querySelector('canvas'), px = cv.getContext('2d').getImageData(0, 0, cv.width, Math.round(cv.height / 2)).data; let n = 0; for (let i = 0; i < px.length; i += 4) if (px[i] > 150) n++; return n; });
+      check(fx + ': and is not left dark by the scene before it', lit > 100, lit);
       report[fx] = { wallMs: Date.now() - t0, gameMs: g.ticks, played: g.played.map(key), log: g.log };
       await r.page.screenshot({ path: path.join(OUT, 'phase4-ending-' + fx + '.png') });
       await r.ctx.close();
