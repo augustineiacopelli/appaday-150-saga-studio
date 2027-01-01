@@ -1696,6 +1696,8 @@ var SagaPlayer = (function () {
     stopWalking();
     P.mode = 'ending';
     P.endT = 0;
+    // The ending's own scene may have left the screen dark; the end screen fades itself in.
+    FX.fade = 0; FX.fadeMs = 0; FX.after = null;
     var end = storyRec(P.st.ending) || {};
     P.endInfo = { name: end.name || 'The End', lines: Array.isArray(end.epilogue) ? end.epilogue : [], time: fmtTime(P.shell.playMs) };
     var win = el('div', 'sg-win sg-win-title'), list = el('div', 'sg-list sg-scroll');
@@ -3049,6 +3051,9 @@ var SagaPlayer = (function () {
     var ev = storyRec(id), pg = ev && Array.isArray(ev.pages) ? ev.pages[0] : null, out = [];
     (pg && Array.isArray(pg.cmds) ? pg.cmds : []).forEach(function (c) {
       if (!isObj(c)) return;
+      // The lines for who is there, as the story engine plays them.
+      var here = function (w) { return [].concat(w).some(function (x) { return (P.st && P.st.party || []).indexOf(x) >= 0; }); };
+      if (c.ifIn !== undefined && !here(c.ifIn) || c.ifOut !== undefined && here(c.ifOut)) return;
       if (c.op === 'callEvent') { if (depth < 8) out = out.concat(sceneEffects(c.evt, depth + 1)); return; }
       var e = copy(c); if (c.op === 'vehicle') e.vehicle = c.kind; e.kind = c.op; delete e.op; out.push(e);
     });
