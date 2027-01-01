@@ -628,7 +628,7 @@ var SagaPlayer = (function () {
     var m = curMap(), list = movesNow(), mv = null;
     if (P.enterPending === m.id) { P.enterPending = null; mv = list.filter(function (x) { return x.by === 'mapEnter' && x.map === m.id; })[0] || null; }
     if (!mv && !noAuto) {
-      var h = H.hash(P.st);
+      var h = H.hash(P.st, G.game);
       // Highest priority first, then ID: the same order the story engine uses after a move.
       var pr = function (x) { return num((storyRec(x.evt) || {}).priority, 0); };
       mv = list.filter(function (x) { return x.by === 'autorun' && x.map === m.id && P.lastAuto !== x.evt + '@' + h; }).sort(function (p, q) { return pr(q) - pr(p) || (p.evt < q.evt ? -1 : p.evt > q.evt ? 1 : 0); })[0] || null;
@@ -3201,7 +3201,7 @@ var SagaPlayer = (function () {
       state: function () {
         var o = UI.overlay;
         return { mode: P.mode, map: P.shell && P.shell.map, x: P.shell && P.shell.x, y: P.shell && P.shell.y, dir: P.walker && P.walker.dir, moving: !!(P.walker && P.walker.moving), autopilot: !!P.autopilot,
-          chapter: P.st && P.st.chapter, ending: P.st && P.st.ending, hash: P.st && !P.st.run ? H.hash(P.st) : null, overlay: o ? o.kind : null,
+          chapter: P.st && P.st.chapter, ending: P.st && P.st.ending, hash: P.st && !P.st.run ? H.hash(P.st, G.game) : null, overlay: o ? o.kind : null,
           text: TXT.cur ? { name: TXT.cur.name, lines: TXT.cur.pages[TXT.cur.page] } : null,
           card: FX.card ? { text: String(FX.card.e.text || ''), style: FX.card.e.style || 'narration' } : null,
           choices: o && o.kind === 'choice' ? Array.prototype.map.call(o.node.querySelectorAll('.sg-item span'), function (s) { return s.textContent; }) : null,
